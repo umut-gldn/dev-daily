@@ -6,11 +6,9 @@ const { windowMs, maxRequests } = SERVER_CONFIG.rateLimit;
 
 const getBucketKey = (ip, scope) => `${scope || "global"}:${ip}`;
 
-export const checkRateLimit = (ip, scope = "global", overrides = {}) => {
+export const checkRateLimit = (ip, scope = "global") => {
   const now = Date.now();
-  const activeWindowMs = Number(overrides.windowMs) || windowMs;
-  const activeMaxRequests = Number(overrides.maxRequests) || maxRequests;
-  const windowStart = now - activeWindowMs;
+  const windowStart = now - windowMs;
   const bucket = getBucketKey(ip, scope);
 
   let timestamps = hits.get(bucket);
@@ -24,13 +22,13 @@ export const checkRateLimit = (ip, scope = "global", overrides = {}) => {
     timestamps.shift();
   }
 
-  if (timestamps.length >= activeMaxRequests) {
-    const retryAfter = Math.ceil((timestamps[0] + activeWindowMs - now) / 1000);
+  if (timestamps.length >= maxRequests) {
+    const retryAfter = Math.ceil((timestamps[0] + windowMs - now) / 1000);
     return { allowed: false, retryAfter };
   }
 
   timestamps.push(now);
-  return { allowed: true, remaining: activeMaxRequests - timestamps.length };
+  return { allowed: true, remaining: maxRequests - timestamps.length };
 };
 
 // Cleanup stale IPs every 2 minutes

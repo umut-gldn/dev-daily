@@ -1,6 +1,7 @@
 import { SERVER_CONFIG } from "./config.js";
+import { fetchWithTimeout } from "./http.js";
 
-const { url: groqUrl, model } = SERVER_CONFIG.api.groq;
+const { providers, maxTokens, timeoutMs } = SERVER_CONFIG.ai;
 
 const MAX_SUMMARY_WORDS = 42;
 const MIN_SUMMARY_WORDS = 24;
@@ -217,87 +218,39 @@ const summaryHasTwoTitles = (summary, titleSet) => {
   return false;
 };
 
-const callGroq = async (prompt, temperature, modelName) => {
-  const response = await fetch(groqUrl, {
+const getConfiguredProviders = () => providers.filter((p) => process.env[p.apiKeyEnv]);
+
+const callProvider = async (provider, prompt, temperature) => {
+  const data = await fetchWithTimeout(provider.url, {
     method: "POST",
+    timeoutMs,
     headers: {
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
+      "Authorization": `Bearer ${process.env[provider.apiKeyEnv]}`,
     },
     body: JSON.stringify({
-      model: modelName || model,
-      max_tokens: 1000,
+      model: provider.model,
+      max_tokens: maxTokens,
       temperature,
+      reasoning_effort: provider.reasoningEffort,
       messages: [{ role: "user", content: prompt }],
     }),
   });
 
-  if (!response.ok) {
-    let detail = "";
-    try {
-      const errBody = await response.json();
-      detail = errBody?.error?.message || JSON.stringify(errBody);
-    } catch {}
-    throw new Error(`Groq API error ${response.status}: ${detail}`);
-  }
-
-  const data = await response.json();
-  return data?.choices?.[0]?.message?.content || "";
+  const text = data?.choices?.[0]?.message?.content || "";
+  if (!text.trim()) throw new Error("Empty AI response");
+  return text;
 };
 
-const callGroqWithModels = async (prompt, temperature) => {
-  const models = [model, ...(SERVER_CONFIG.api.groq.fallbackModels || [])];
-  let lastError = null;
-  for (const m of models) {
+const callAI = async (prompt, temperature) => {
+  for (const provider of getConfiguredProviders()) {
     try {
-      return await callGroq(prompt, temperature, m);
+      return await callProvider(provider, prompt, temperature);
     } catch (err) {
-      lastError = err;
+      console.error(`AI provider ${provider.name} failed: ${err.message}`);
     }
   }
-  throw lastError || new Error("Groq call failed");
-};
-
-const buildWeeklyPrompt = (dailyDigests, lang) => {
-  const daySummaries = (dailyDigests || []).map((d) => {
-    const date = d.generatedAt ? new Date(d.generatedAt).toISOString().slice(0, 10) : "unknown";
-    const themes = (d.ai?.themes || []).join(", ");
-    const learn = d.ai?.learnTopic?.title || "";
-    return `${date}: ${themes || "No themes"} | Learn: ${learn || "N/A"}`;
-  }).join("\n");
-
-  const langInstruction = lang === "tr"
-    ? "TÜRKÇE yaz. Samimi ama profesyonel bir ton kullan. Teknik terimleri çevirme."
-    : "Write in ENGLISH. Use a casual but smart tone.";
-
-  return `You are a concise analyst writing a weekly developer trend report. Return ONLY valid JSON with this exact structure:
-{
-  "summary": "2-3 sentence weekly overview",
-  "themes": ["Theme1", "Theme2", "Theme3", "Theme4"],
-  "shifts": ["1 sentence about what rose", "1 sentence about what faded"],
-  "recommendedFocus": { "title": "specific focus area", "reason": "1-2 sentence practical reason" }
-}
-
-${langInstruction}
-
-Daily signals (last 7 days):
-${daySummaries || "No data"}
-
-Requirements:
-- summary: 2-3 sentences, 30-60 words
-- themes: exactly 3-4 short tags, Title Case
-- shifts: exactly 2 short sentences
-- recommendedFocus: specific and actionable
-Return ONLY the JSON object.`;
-};
-
-export const fetchWeeklySummary = async (dailyDigests, lang = "en") => {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return null;
-  const prompt = buildWeeklyPrompt(dailyDigests, lang);
-  const text = await callGroqWithModels(prompt, 0.4);
-  if (!text.trim()) throw new Error("Empty AI response");
-  return parseResponse(text);
+  throw new Error("unavailable");
 };
 
 export const buildFallbackSummary = (githubItems, hnItems, lang, devtoItems = []) => {
@@ -332,12 +285,10 @@ export const buildFallbackSummary = (githubItems, hnItems, lang, devtoItems = []
 };
 
 export const fetchAISummary = async (githubItems, hnItems, devtoItems, lang, topics) => {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return null;
+  if (getConfiguredProviders().length === 0) return null;
 
   const prompt = buildPrompt(githubItems, hnItems, devtoItems, lang, topics, false);
-  const text = await callGroqWithModels(prompt, 0.45);
-  if (!text.trim()) throw new Error("Empty AI response");
+  const text = await callAI(prompt, 0.45);
 
   const parsed = parseResponse(text);
   const titleSet = buildTitleSet(githubItems, hnItems, devtoItems);
@@ -346,8 +297,7 @@ export const fetchAISummary = async (githubItems, hnItems, devtoItems, lang, top
   }
 
   const strictPrompt = buildPrompt(githubItems, hnItems, devtoItems, lang, topics, true);
-  const retryText = await callGroqWithModels(strictPrompt, 0.2);
-  if (!retryText.trim()) throw new Error("Empty AI response");
+  const retryText = await callAI(strictPrompt, 0.2);
   const retried = parseResponse(retryText);
   if (isValidAiResult(retried) && summaryHasTwoTitles(retried.summary, titleSet)) {
     return alignThemesToSelectedTopics(compactAiResult(retried), topics);

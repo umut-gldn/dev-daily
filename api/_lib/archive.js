@@ -34,9 +34,3 @@ export const listDigestDates = async (limit = 30) => {
   if (!Array.isArray(list)) return [];
   return list.slice(0, limit);
 };
-
-export const listDigests = async (limit = 30) => {
-  const dates = await listDigestDates(limit);
-  const items = await Promise.all(dates.map((d) => getDigestByDate(d)));
-  return items.filter(Boolean);
-};

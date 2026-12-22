@@ -11,11 +11,27 @@ export const SERVER_CONFIG = Object.freeze({
       baseUrl: "https://dev.to/api",
       articlesPath: "/articles",
     },
-    groq: {
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      model: "llama-3.3-70b-versatile",
-      fallbackModels: ["openai/gpt-oss-20b", "llama-3.1-8b-instant"],
-    },
+  },
+  ai: {
+    maxTokens: 2000,
+    timeoutMs: 10000,
+    // Tried in order; both speak the OpenAI chat completions format
+    providers: [
+      {
+        name: "gemini",
+        url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        model: "gemini-3.8-flash",
+        apiKeyEnv: "GEMINI_API_KEY",
+        reasoningEffort: "minimal",
+      },
+      {
+        name: "groq",
+        url: "https://api.groq.com/openai/v1/chat/completions",
+        model: "openai/gpt-oss-120b",
+        apiKeyEnv: "GROQ_API_KEY",
+        reasoningEffort: "low",
+      },
+    ],
   },
   limits: {
     github: 8,

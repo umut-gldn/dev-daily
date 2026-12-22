@@ -29,14 +29,11 @@ GitHub repo'yu Vercel'e import et, environment variable'ları ekle, deploy et.
 
 | Değişken | Zorunlu | Açıklama |
 |----------|---------|----------|
-| `GROQ_API_KEY` | Evet | AI özet için |
+| `GEMINI_API_KEY` | Hayır | AI özet (ana model) |
+| `GROQ_API_KEY` | Hayır | AI özet (yedek model) |
 | `GITHUB_TOKEN` | Hayır | GitHub rate limit boost |
-| `KV_REST_API_URL` | Hayır | Vercel KV (arşiv + analytics) |
-| `KV_REST_API_TOKEN` | Hayır | Vercel KV |
-| `RESEND_API_KEY` | Hayır | Email digest |
-| `RESEND_FROM` | Hayır | Email gönderici adresi |
 
-`GROQ_API_KEY` olmadan uygulama çalışır, AI özet yerine otomatik fallback gösterilir.
+AI anahtarı olmadan da uygulama çalışır, AI özet yerine otomatik fallback gösterilir.
 
 ## API Endpoints
 
@@ -45,12 +42,9 @@ GET  /api/digest?lang=en&topics=ai,web
 GET  /api/rss
 GET  /api/archive
 GET  /api/archive?date=YYYY-MM-DD
-GET  /api/weekly?lang=en
-GET  /api/analytics
-POST /api/track
 GET  /api/og
 ```
 
 ## Teknolojiler
 
-React 19, Vite 6, Groq API, Vercel Serverless Functions
+React 19, Vite 6, Gemini API, Groq API, Vercel Serverless Functions

@@ -4,8 +4,6 @@ import { I18nProvider, useI18n } from "./i18n";
 import { useDigest } from "./hooks/useDigest";
 import { useTopics } from "./hooks/useTopics";
 import { useArchive } from "./hooks/useArchive";
-import { useWeekly } from "./hooks/useWeekly";
-import { useAnalytics } from "./hooks/useAnalytics";
 import { GlobalStyles } from "./components/GlobalStyles";
 import { Header } from "./components/Header";
 import { AISummarySection } from "./components/AISummarySection";
@@ -14,9 +12,6 @@ import { HNSection } from "./components/HNSection";
 import { DevToSection } from "./components/DevToSection";
 import { ArchiveSection } from "./components/ArchiveSection";
 import { QuickGlance } from "./components/QuickGlance";
-import { TrendsAnalyticsSection } from "./components/TrendsAnalyticsSection";
-
-const SHOW_TRENDS_PANEL = String(import.meta.env.VITE_SHOW_TRENDS_PANEL || "false") === "true";
 
 const AppContent = () => {
   const { theme } = useTheme();
@@ -25,8 +20,6 @@ const AppContent = () => {
 
   const { digest, isLoading, status, error, execute } = useDigest(lang, topics);
   const archive = useArchive();
-  const weekly = useWeekly(lang);
-  const analytics = useAnalytics();
 
   useEffect(() => {
     const topicText = topics.length > 0 ? ` (${topics.join(", ")})` : "";
@@ -120,14 +113,6 @@ const AppContent = () => {
                 onSelectDate={archive.loadDate}
                 onReload={archive.reload}
               />
-              {SHOW_TRENDS_PANEL && (
-                <TrendsAnalyticsSection
-                  trendShift={digest?.ai?.trendShift}
-                  analytics={analytics.data}
-                  weekly={weekly.data}
-                  loading={weekly.status === "loading" || analytics.status === "loading"}
-                />
-              )}
             </div>
           </aside>
         </div>

@@ -86,26 +86,11 @@ export const SectionIcon = ({ icon, variant }) => {
 export const ItemCard = ({ item, children }) => {
   const { theme } = useTheme();
   const [hovered, setHovered] = useState(false);
-  const handleClick = () => {
-    try {
-      fetch("/api/track", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          source: item.source,
-          id: item.id,
-          title: item.title,
-          url: item.url,
-        }),
-      });
-    } catch {}
-  };
   return (
     <a
       href={item.url}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={handleClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{

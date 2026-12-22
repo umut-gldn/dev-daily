@@ -7,9 +7,8 @@ import { fetchDevToTrending } from "./_lib/fetchers/devto.js";
 import { fetchAISummary, buildFallbackSummary } from "./_lib/ai.js";
 import { applyMovement } from "./_lib/comparison.js";
 import { filterByTopics } from "./_lib/topicFilter.js";
-import { listDigests, storeDailyDigest } from "./_lib/archive.js";
+import { storeDailyDigest } from "./_lib/archive.js";
 import { getClientIp } from "./_lib/request.js";
-import { computeThemeTrendShift } from "./_lib/themeTrends.js";
 
 const cacheKey = (lang, topics) => `digest:${lang}:${(topics || []).sort().join(",")}`;
 
@@ -95,7 +94,6 @@ export default async function handler(req, res) {
       themes: ai.themes || [],
       learnTopic: ai.learnTopic || null,
       insight: ai.insight || null,
-      trendShift: [],
     },
     github: { items: githubItems },
     hn: { items: hnItems },
@@ -103,18 +101,8 @@ export default async function handler(req, res) {
   };
 
   // Cache the response
-  try {
-    const pastDigests = await listDigests(7);
-    response.ai.trendShift = computeThemeTrendShift([
-      { generatedAt: response.generatedAt, ai: { themes: response.ai.themes } },
-      ...(pastDigests || []),
-    ]);
-  } catch {
-    response.ai.trendShift = [];
-  }
-
   cache.set(key, response, SERVER_CONFIG.cache.digestTtlMs);
-  // Persist daily snapshot for archive/weekly
+  // Persist daily snapshot for archive
   storeDailyDigest(response).catch(() => {});
 
   return res.status(200).json(response);
