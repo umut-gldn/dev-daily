@@ -98,5 +98,5 @@ export const fetchGitHubTrending = async () => {
     return velocity * 3 + stars / 1000;
   });
 
-  return { items, raw: sorted };
+  return { items };
 };

@@ -15,14 +15,6 @@ export const cache = {
     store.set(key, { value, expiresAt: Date.now() + ttlMs });
   },
 
-  has(key) {
-    return this.get(key) !== null;
-  },
-
-  delete(key) {
-    store.delete(key);
-  },
-
   cleanup() {
     const now = Date.now();
     for (const [key, entry] of store) {

@@ -56,5 +56,5 @@ export const fetchHackerNews = async () => {
     return points + comments * 1.8;
   });
 
-  return { items, raw: stories };
+  return { items };
 };

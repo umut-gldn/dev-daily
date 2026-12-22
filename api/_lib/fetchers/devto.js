@@ -40,5 +40,5 @@ export const fetchDevToTrending = async () => {
     return reactions + comments * 2.2;
   });
 
-  return { items, raw: articles };
+  return { items };
 };
