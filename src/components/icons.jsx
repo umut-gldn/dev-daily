@@ -20,7 +20,7 @@ export const Sun = () => (
 
 export const Logo = () => (
   <svg className="logo" aria-hidden="true" viewBox="0 0 48 48">
-    <rect className="logo-tile" width="48" height="48" rx="12" />
+    <circle className="logo-disc" cx="24" cy="24" r="24" />
     <g className="logo-lines">
       <path d="M24 9v4M11.3 14.3l2.8 2.8M36.7 14.3l-2.8 2.8" />
       <path d="M10 36h28" />

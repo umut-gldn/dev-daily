@@ -6,7 +6,7 @@ const StoryCard = ({ item, date, rank }) => {
   const content = item.content?.[lang];
   const isLead = rank === 1;
   return (
-    <li className={`card cat-${item.category} ${isLead ? "card-lead" : ""}`}>
+    <li className={isLead ? "card card-lead" : "card"}>
       <span className="rank" aria-hidden="true">{rank}</span>
       <article className="card-body">
         <div className="labels"><StoryLabels item={item} /></div>

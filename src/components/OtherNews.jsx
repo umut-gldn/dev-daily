@@ -29,8 +29,8 @@ export const OtherNews = ({ items, titlesTr }) => {
       <ul>
         {visible.map((item) => (
           <li key={item.id}>
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className={`row cat-${item.category}`}>
-              <span className="category meta">{t.categories[item.category]}</span>
+            <a href={item.url} target="_blank" rel="noopener noreferrer" className="row">
+              <span className="category">{t.categories[item.category]}</span>
               <span className="row-title">
                 {item.title}
                 {item.isSecurity && <span className="badge">{t.security}</span>}

@@ -42,7 +42,7 @@ export const StoryPage = ({ date, id }) => {
   const buildTitle = isToday(digest.date) ? t.todayTitle : t.dayTitle;
 
   return (
-    <main className={`story cat-${item.category}`}>
+    <main className="story">
       <Link to={homePath(nextDate ? digest.date : null)} className="back"><ChevronLeft />{buildTitle(digest.top.length)}</Link>
       <div className="labels"><StoryLabels item={item} /><StoryMeta item={item} /></div>
       <h1>{content.title}</h1>
