@@ -2,7 +2,7 @@ import { SERVER_CONFIG } from "../config.js";
 import { fetchWithRetry } from "../http.js";
 import { createNewsItem } from "./newsItem.js";
 
-const { baseUrl } = SERVER_CONFIG.api.github;
+const { baseUrl } = SERVER_CONFIG.github;
 
 const buildHeaders = () => {
   const headers = { Accept: "application/vnd.github+json" };

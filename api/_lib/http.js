@@ -3,7 +3,7 @@ import { SERVER_CONFIG } from "./config.js";
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const fetchWithTimeout = async (url, options = {}) => {
-  const { timeoutMs = SERVER_CONFIG.limits.fetchTimeoutMs, responseType = "json", ...fetchOptions } = options;
+  const { timeoutMs = SERVER_CONFIG.http.timeoutMs, responseType = "json", ...fetchOptions } = options;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -28,7 +28,7 @@ export const fetchWithTimeout = async (url, options = {}) => {
 };
 
 export const fetchWithRetry = async (url, options = {}) => {
-  const maxAttempts = SERVER_CONFIG.limits.retryAttempts + 1;
+  const maxAttempts = SERVER_CONFIG.http.retryAttempts + 1;
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -37,7 +37,7 @@ export const fetchWithRetry = async (url, options = {}) => {
       lastError = error;
       const isRetryable = !error.status || error.status >= 500 || error.status === 408;
       if (!isRetryable || attempt >= maxAttempts) break;
-      await wait(SERVER_CONFIG.limits.retryDelayMs * attempt);
+      await wait(SERVER_CONFIG.http.retryDelayMs * attempt);
     }
   }
   throw lastError;
