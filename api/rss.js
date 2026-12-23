@@ -1,13 +1,8 @@
 import { getDigest, listDates } from "./_lib/news/digestStore.js";
 import { buildRss } from "./_lib/news/rss.js";
+import { getSiteUrl } from "./_lib/siteUrl.js";
 
 const RSS_DAYS = 7;
-
-// The production address comes from Vercel, so a request header cannot change the links
-const getSiteUrl = (req) => {
-  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return domain ? `https://${domain}` : `http://${req.headers.host}`;
-};
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {

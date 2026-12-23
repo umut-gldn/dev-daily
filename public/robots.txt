@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/cron/
+
+Sitemap: https://dev-daily-umut.vercel.app/sitemap.xml

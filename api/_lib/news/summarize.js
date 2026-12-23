@@ -7,6 +7,7 @@ const STYLE_RULES = `Rules:
 - If the source is short, write short. Do not fill gaps with guesses.
 - Write in your own words, do not copy sentences.
 - "tr" is natural, plain Turkish as one developer talks to another; keep technical terms and product names in English. "en" is plain English.
+- Turkish must use its own letters (ç, ğ, ı, İ, ö, ş, ü). "Güvenlik sürümü yayınlandı" is right, "Guvenlik surumu yayinlandi" is wrong.
 - Turkish sentences are short and complete; do not translate word by word from English. Text and labels inside "tr" are Turkish.
 - Check each sentence against the source: do not turn a statement into its opposite.
 - No markdown, no marketing words, no exclamation marks.
@@ -60,6 +61,13 @@ const readString = (value, name, maxLength) => {
   return text;
 };
 
+// Small models sometimes write Turkish without its letters; real text of this length always has enough "ı"
+const assertTurkishLetters = (text) => {
+  const letters = text.match(/\p{L}/gu) || [];
+  const dotless = letters.filter((letter) => letter === "ı").length;
+  if (dotless < letters.length * 0.01 || !/[şğ]/i.test(text)) throw new Error("Turkish letters are missing");
+};
+
 // Full versions (4.2.1) and CVE numbers are what readers act on, so each one must exist in the source
 const assertVersionsInSource = (text, source) => {
   const found = text.match(/CVE-\d{4}-\d+|(?<![\d.])\d+(?:\.\d+){2,}(?![\d.]*\d)/gi) || [];
@@ -90,6 +98,8 @@ const validateStory = (item) => (answer) => {
       changes: readChanges(part?.changes),
     };
   }
+  const { title, summary, why, body } = content.tr;
+  assertTurkishLetters([title, summary, why, body].join(" "));
   assertVersionsInSource(JSON.stringify(content), source);
 
   content.facts = (Array.isArray(answer.facts) ? answer.facts : [])
@@ -100,7 +110,7 @@ const validateStory = (item) => (answer) => {
   return content;
 };
 
-const validateOverview = (source, otherCount) => (answer) => {
+const validateOverview = (source, others) => (answer) => {
   const overview = {};
   for (const lang of LANGUAGES) {
     overview[lang] = {
@@ -111,8 +121,11 @@ const validateOverview = (source, otherCount) => (answer) => {
   }
   const titles = answer.otherTitlesTr;
   // A wrong count would put titles on the wrong links
-  if (!Array.isArray(titles) || titles.length !== otherCount) throw new Error("Wrong number of other titles");
+  if (!Array.isArray(titles) || titles.length !== others.length) throw new Error("Wrong number of other titles");
   overview.otherTitlesTr = titles.map((title) => readString(title, "otherTitlesTr", 200));
+  const untranslated = overview.otherTitlesTr.filter((title, i) => title === normalizeHyphens(others[i].title)).length;
+  if (untranslated > others.length / 2) throw new Error("Other titles are not translated");
+  assertTurkishLetters([overview.tr.lead, overview.tr.learnText, ...overview.otherTitlesTr].join(" "));
   assertVersionsInSource(JSON.stringify(overview), source);
   return overview;
 };
@@ -126,5 +139,5 @@ export const summarizeStory = (ai, item) => askAndSign(ai, buildStoryPrompt(item
 
 export const summarizeDay = (ai, stories, others) => {
   const prompt = normalizeHyphens(buildOverviewPrompt(stories, others));
-  return askAndSign(ai, prompt, validateOverview(prompt, others.length));
+  return askAndSign(ai, prompt, validateOverview(prompt, others));
 };

@@ -161,6 +161,29 @@ test("the request uses only settings the providers accept", async () => {
   assert.ok(bodies.every((b) => [undefined, "low", "medium", "high"].includes(b.reasoning_effort) && b.max_tokens > 0));
 });
 
+test("Turkish without Turkish letters is rejected and the next model writes it", async () => {
+  // What gemini-3.5-flash-lite really wrote on 23 December 2026
+  const broken = { title: "PgBouncer 1.26.2 Guvenlik Surumu Yayinlandi", summary: "Guvenlik aciklarini kapatan PgBouncer 1.26.2 surumu cikti.", why: "Tum kullanicilarin bu guncellemeyi yapmasi oneriliyor.", body: "PostgreSQL icin hafif baglanti havuzlayicisi olan PgBouncer yeni surumunu duyurdu." };
+  fakeInternet({ gemini: (p) => (p.includes("PgBouncer 1.26.2") && !p.includes("otherTitlesTr") ? completion({ ...story(), tr: part(broken) }) : goodAnswer(p)) });
+  assert.equal((await run()).status, "created");
+  const item = (await getDigest("2026-12-23")).top.find((i) => i.title.includes("PgBouncer"));
+  assert.equal(item.content.tr.title, "Başlık");
+  assert.equal(item.content.writtenBy, "openai/gpt-oss-120b");
+});
+
+test("other titles that were not translated are rejected", async () => {
+  const lazy = (p) => {
+    if (!p.includes("otherTitlesTr")) return goodAnswer(p);
+    const titles = p.split('name="Other titles">')[1].match(/^\d+\. .+$/gm).map((line) => line.replace(/^\d+\. /, ""));
+    return completion({ ...overview(p), otherTitlesTr: titles });
+  };
+  fakeInternet({ gemini: lazy });
+  await run();
+  const { overview: result } = await getDigest("2026-12-23");
+  assert.equal(result.writtenBy, "openai/gpt-oss-120b");
+  assert.equal(result.otherTitlesTr[0], "Başlık 1");
+});
+
 test("Turkish titles are never put on the wrong story", async () => {
   const short = (p) => (p.includes("otherTitlesTr") ? completion({ ...overview(p), otherTitlesTr: ["tek", "iki", "üç", "dört"] }) : goodAnswer(p));
   fakeInternet({ gemini: short, groq: short });

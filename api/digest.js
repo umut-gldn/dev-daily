@@ -1,4 +1,4 @@
-import { getDigest, listDates } from "./_lib/news/digestStore.js";
+import { getDay } from "./_lib/news/day.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -14,19 +14,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const dates = await listDates(); // newest first
-    const date = requested ?? dates[0];
-    const index = dates.indexOf(date);
-    const digest = index === -1 ? null : await getDigest(date);
-    if (!digest) return res.status(404).json({ ok: false, error: "Not found" });
+    const day = await getDay(requested);
+    if (!day) return res.status(404).json({ ok: false, error: "Not found" });
 
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600");
-    return res.status(200).json({
-      ok: true,
-      digest,
-      previousDate: dates[index + 1] ?? null,
-      nextDate: dates[index - 1] ?? null,
-    });
+    return res.status(200).json({ ok: true, ...day });
   } catch (error) {
     console.error(`Digest could not be read: ${error.message}`);
     return res.status(500).json({ ok: false, error: "Digest could not be read" });

@@ -2,7 +2,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/haber/:path*", "destination": "/index.html" }
+    { "source": "/haber/:date/:id", "destination": "/api/story?date=:date&id=:id" },
+    { "source": "/haber/:path*", "destination": "/index.html" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ],
   "headers": [
     {
@@ -22,6 +24,8 @@
   "functions": {
     "api/cron/daily.js": { "maxDuration": 300 },
     "api/digest.js": { "maxDuration": 10 },
-    "api/rss.js": { "maxDuration": 10 }
+    "api/rss.js": { "maxDuration": 10 },
+    "api/sitemap.js": { "maxDuration": 10 },
+    "api/story.js": { "maxDuration": 10 }
   }
 }
