@@ -2,7 +2,7 @@ import { SERVER_CONFIG } from "../config.js";
 import { fetchWithTimeout } from "../http.js";
 import { NEWS_CONFIG } from "./config.js";
 
-const { timeoutMs, maxFailuresPerProvider, deadlineMs } = NEWS_CONFIG.ai;
+const { maxFailuresPerProvider, deadlineMs } = NEWS_CONFIG.ai;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -15,7 +15,7 @@ const parseJson = (text) => {
 const requestCompletion = async (provider, prompt) => {
   const data = await fetchWithTimeout(provider.url, {
     method: "POST",
-    timeoutMs,
+    timeoutMs: provider.timeoutMs,
     headers: {
       "Content-Type": "application/json",
       "Authorization": `Bearer ${process.env[provider.apiKeyEnv]}`,
@@ -40,20 +40,20 @@ export const createAiClient = ({ clock = Date.now, wait = sleep } = {}) => {
 
   const callProvider = async (provider, prompt, validate) => {
     const startAt = Math.max(clock(), provider.nextCallAt);
-    if (startAt + timeoutMs > deadline) throw new Error("no time left");
+    if (startAt + provider.timeoutMs > deadline) throw new Error("no time left");
     if (startAt > clock()) await wait(startAt - clock());
     provider.nextCallAt = clock() + provider.minIntervalMs;
     return validate(parseJson(await requestCompletion(provider, prompt)));
   };
 
-  // Returns the validated answer of the first provider that gives one, or null
+  // Returns the validated answer of the first provider that gives one and the model that wrote it, or null
   const ask = async (prompt, validate) => {
     for (const provider of providers) {
       for (let attempt = 1; attempt <= 2 && provider.failures < maxFailuresPerProvider; attempt++) {
         try {
           const answer = await callProvider(provider, prompt, validate);
           provider.failures = 0;
-          return answer;
+          return { answer, writtenBy: provider.model };
         } catch (error) {
           console.error(`AI provider ${provider.name} failed: ${error.message} ${error.detail || ""}`);
           if (error.status === 429) {

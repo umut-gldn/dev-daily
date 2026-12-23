@@ -17,6 +17,17 @@ export const SERVER_CONFIG = Object.freeze({
         apiKeyEnv: "GEMINI_API_KEY",
         reasoningEffort: "low", // the lowest level this model accepts
         maxTokens: 8000,
+        timeoutMs: 25000,
+        minIntervalMs: 6000,
+      },
+      {
+        // Steps in when the bigger model is overloaded; no reasoning level, its default is used
+        name: "gemini-lite",
+        url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        model: "gemini-3.5-flash-lite",
+        apiKeyEnv: "GEMINI_API_KEY",
+        maxTokens: 8000,
+        timeoutMs: 20000,
         minIntervalMs: 6000,
       },
       {
@@ -26,6 +37,7 @@ export const SERVER_CONFIG = Object.freeze({
         apiKeyEnv: "GROQ_API_KEY",
         reasoningEffort: "low",
         maxTokens: 3000,
+        timeoutMs: 30000,
         minIntervalMs: 30000, // free plan allows 8K tokens per minute
       },
     ],

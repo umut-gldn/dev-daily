@@ -117,9 +117,14 @@ const validateOverview = (source, otherCount) => (answer) => {
   return overview;
 };
 
-export const summarizeStory = (ai, item) => ai.ask(buildStoryPrompt(item), validateStory(item));
+const askAndSign = async (ai, prompt, validate) => {
+  const result = await ai.ask(prompt, validate);
+  return result && { ...result.answer, writtenBy: result.writtenBy };
+};
+
+export const summarizeStory = (ai, item) => askAndSign(ai, buildStoryPrompt(item), validateStory(item));
 
 export const summarizeDay = (ai, stories, others) => {
   const prompt = normalizeHyphens(buildOverviewPrompt(stories, others));
-  return ai.ask(prompt, validateOverview(prompt, others.length));
+  return askAndSign(ai, prompt, validateOverview(prompt, others.length));
 };

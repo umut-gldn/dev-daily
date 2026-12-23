@@ -34,9 +34,10 @@ const fakeInternet = ({ gemini = goodAnswer, groq = goodAnswer } = {}) => {
     const url = String(input);
     const provider = url.includes("googleapis") ? "gemini" : url.includes("groq") ? "groq" : null;
     if (provider) {
-      const prompt = JSON.parse(options.body).messages[0].content;
-      calls.push({ provider, at: time, prompt });
-      return (provider === "gemini" ? gemini : groq)(prompt);
+      const { model, messages } = JSON.parse(options.body);
+      const prompt = messages[0].content;
+      calls.push({ provider, model, at: time, prompt });
+      return (provider === "gemini" ? gemini : groq)(prompt, model);
     }
     if (url.includes("api.github.com")) return Response.json([]);
     if (url.includes("algolia")) return Response.json({ hits: [] });
@@ -80,10 +81,27 @@ test("the second run of the same morning does nothing", async () => {
 test("Gemini down: Groq writes everything, slowly enough for the free limit", async () => {
   fakeInternet({ gemini: () => new Response("", { status: 503 }) });
   assert.equal((await run()).status, "created");
-  assert.equal(calls.filter((c) => c.provider === "gemini").length, 2, "gives up on Gemini after two failures");
+  assert.equal(calls.filter((c) => c.provider === "gemini").length, 4, "gives up on both Gemini models after two failures each");
   const groqTimes = calls.filter((c) => c.provider === "groq").map((c) => c.at);
   groqTimes.slice(1).forEach((at, i) => assert.ok(at - groqTimes[i] >= 30000));
   assert.ok(time < 300000, "fits in the five minutes Vercel gives");
+});
+
+test("the big Gemini model is overloaded: the small one writes, Groq is not needed", async () => {
+  fakeInternet({ gemini: (prompt, model) => (model.includes("lite") ? goodAnswer(prompt) : new Response("", { status: 503 })) });
+  assert.equal((await run()).status, "created");
+  const digest = await getDigest("2026-12-23");
+  assert.ok(digest.top.every((item) => item.content.writtenBy === "gemini-3.5-flash-lite"));
+  assert.ok(calls.every((c) => c.provider === "gemini"));
+});
+
+test("every Gemini call hangs until the timeout: the job still ends in time", async () => {
+  fakeInternet({ gemini: (prompt, model) => {
+    time += model.includes("lite") ? 20000 : 25000;
+    throw new DOMException("aborted", "AbortError");
+  } });
+  assert.equal((await run()).status, "created");
+  assert.ok(time < 280000, `took ${time / 1000} seconds`);
 });
 
 test("both down: the list is still saved and the next run fills the texts", async () => {
@@ -140,7 +158,7 @@ test("the request uses only settings the providers accept", async () => {
   });
   await run();
   assert.ok(bodies.some((b) => b.model.startsWith("gemini")) && bodies.some((b) => b.model.startsWith("openai/")));
-  assert.ok(bodies.every((b) => ["low", "medium", "high"].includes(b.reasoning_effort) && b.max_tokens > 0));
+  assert.ok(bodies.every((b) => [undefined, "low", "medium", "high"].includes(b.reasoning_effort) && b.max_tokens > 0));
 });
 
 test("Turkish titles are never put on the wrong story", async () => {

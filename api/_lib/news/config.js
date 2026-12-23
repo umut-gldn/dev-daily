@@ -26,10 +26,9 @@ export const NEWS_CONFIG = Object.freeze({
     textMaxLength: 6000,
   },
   ai: {
-    timeoutMs: 30000,
     sourceTextMaxLength: 5000,
     maxFailuresPerProvider: 2,
-    deadlineMs: 240 * 1000, // the job itself may run 300 seconds
+    deadlineMs: 270 * 1000, // the job itself may run 300 seconds
   },
   storage: {
     keepDays: 120,
