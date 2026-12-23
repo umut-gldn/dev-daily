@@ -1,53 +1,46 @@
 # Dev Daily
 
-**[dev-daily.vercel.app](https://dev-daily.vercel.app)**
+Backend geliştiricinin sabah özeti. Her sabah Java, veri, mimari, DevOps ve AI dünyasından 5 önemli haberi seçer, Türkçe ve İngilizce özetler.
 
-Geliştiriciler için günlük trend özeti. GitHub Trending, Hacker News ve Dev.to verilerini tek bir dashboard'da toplar, AI ile günün analizini sunar.
+## Nasıl çalışır?
 
-## Özellikler
+1. **Topla:** Spring, PostgreSQL, Kubernetes ve InfoQ akışları, Hacker News, Redis ve Docker sürümleri
+2. **Ele ve puanla:** Tekrarlar ve 10 günden eski haberler atılır, her haber 5 başlıktan birine girer
+3. **5'i seç:** Başlık başına en fazla 2 haber, güvenlik güncellemeleri önde, bir kez seçilen tekrar gelmez
+4. **AI yazar:** Gemini özetler, cevap vermezse Groq devreye girer. Kaynakta olmayan sürüm ve CVE numaraları reddedilir
+5. **Sakla:** Sonuç Redis'e yazılır, site sadece hazır kaydı okur
 
-- **GitHub Trending** — Son 7 günün en çok yıldız alan repoları
-- **Hacker News** — Anlık en popüler hikayeler
-- **Dev.to** — Haftanın en çok etkileşim alan makaleleri
-- **AI Özet** — Trendlerin günlük analizi + "Bugün ne öğrenmeliyim?" önerisi
-- **RSS Feed** — `/api/rss`
-- Dark / Light tema, EN / TR dil desteği
-- Responsive tasarım
+Haberleri kod seçer, AI sadece metni yazar. AI çalışmazsa site haberleri orijinal başlıklarıyla gösterir.
 
 ## Kurulum
 
 ```bash
-npm install
-npm run dev
+npm install     # paketleri kurar
+npm test        # testleri çalıştırır
+npm run dev:api # API'yi 3000 portunda açar (Vercel CLI gerekir)
+npm run dev     # siteyi açar, /api isteklerini 3000 portuna yollar
 ```
 
-## Deploy (Vercel)
-
-GitHub repo'yu Vercel'e import et, environment variable'ları ekle, deploy et.
-
-## Environment Variables
+## Ortam değişkenleri
 
 | Değişken | Zorunlu | Açıklama |
 |----------|---------|----------|
-| `GEMINI_API_KEY` | Hayır | AI özet (ana model) |
-| `GROQ_API_KEY` | Hayır | AI özet (yedek model) |
 | `KV_REST_API_URL` | Evet | Redis, Vercel'deki Upstash eklentisi ekler |
 | `KV_REST_API_TOKEN` | Evet | Redis, Vercel'deki Upstash eklentisi ekler |
 | `CRON_SECRET` | Evet | Sabah görevini korur, en az 16 harf/rakam |
-| `GITHUB_TOKEN` | Hayır | GitHub rate limit boost |
+| `GEMINI_API_KEY` | Hayır | AI özet (ana model) |
+| `GROQ_API_KEY` | Hayır | AI özet (yedek model) |
+| `GITHUB_TOKEN` | Hayır | GitHub istek limitini artırır |
 
-AI anahtarı olmadan da uygulama çalışır, AI özet yerine otomatik fallback gösterilir.
-
-## API Endpoints
+## API
 
 ```
-GET  /api/digest?lang=en&topics=ai,web
-GET  /api/rss
-GET  /api/archive
-GET  /api/archive?date=YYYY-MM-DD
-GET  /api/og
+GET /api/digest                  en son gün
+GET /api/digest?date=YYYY-MM-DD  geçmiş bir gün
+GET /api/rss?lang=tr             son 7 günün RSS akışı
+GET /api/cron/daily              sabah görevi (CRON_SECRET ister)
 ```
 
 ## Teknolojiler
 
-React 19, Vite 6, Gemini API, Groq API, Vercel Serverless Functions
+React 19, Vite 6, Vercel Functions, Upstash Redis, Gemini API, Groq API

@@ -1,0 +1,39 @@
+import { useCallback, useEffect, useState } from "react";
+import { fetchDigest } from "../services/digest";
+
+const LATEST = "latest";
+
+// Days already seen open at once, also when the reader comes back from a story
+const loadedDays = new Map();
+
+const remember = (key, data) => {
+  loadedDays.set(key, data);
+  loadedDays.set(data.digest.date, data);
+};
+
+export const useDigest = (date) => {
+  const key = date || LATEST;
+  const [failure, setFailure] = useState(null);
+  const [, setLoadedKey] = useState(null);
+  const data = loadedDays.get(key) || null;
+
+  const load = useCallback(async (isActive = () => true) => {
+    setFailure(null);
+    try {
+      remember(key, await fetchDigest(date));
+      if (isActive()) setLoadedKey(key);
+    } catch (error) {
+      if (isActive()) setFailure({ key, status: error.status === 404 || error.status === 400 ? "notFound" : "error" });
+    }
+  }, [key, date]);
+
+  useEffect(() => {
+    if (loadedDays.has(key)) return undefined;
+    let active = true;
+    load(() => active);
+    return () => { active = false; };
+  }, [key, load]);
+
+  if (data) return { status: "success", data, retry: load };
+  return { status: failure?.key === key ? failure.status : "loading", data: null, retry: load };
+};

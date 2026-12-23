@@ -1,107 +1,87 @@
-import { createContext, useContext, useState, useCallback } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useState } from "react";
+import { readPreference, savePreference } from "./lib/preferences";
+
+const TR_SUFFIXES = { 1: "i", 2: "si", 3: "ü", 4: "ü", 5: "i" };
 
 const translations = Object.freeze({
-  en: {
-    subtitle: "YOUR DAILY DEVELOPER DIGEST",
-    blurb: "A 3-minute scan of what devs are building, debating, and learning today.",
-    quick: {
-      title: "Quick Glance",
-      github: "Top Repo",
-      hn: "Top Discussion",
-      devto: "Top Article",
-    },
-    refresh: "Refresh",
-    loading: "Loading\u2026",
-    tryAgain: "Try Again",
-    github: { title: "GitHub Trending" },
-    hn: { title: "Hacker News" },
-    devto: { title: "Dev.to Trending" },
-    hints: {
-      github: "What’s rising in open source",
-      hn: "What the community is debating",
-      devto: "Practical reads from devs",
-    },
-    ai: {
-      title: "AI Daily Digest",
-      analyzing: "Analyzing today\u2019s developer trends\u2026",
-      learnTitle: "\ud83d\udcda Today\u2019s Learning Pick",
-      insightLabel: "Insight",
-      share: "Share",
-      shared: "Shared",
-      copied: "Copied",
-      shareFailed: "Failed",
-    },
-    sources: { github: "GitHub Trending", hn: "Hacker News", devto: "Dev.to Articles" },
-    footer: "Built with \u2665 by Umut \u00b7 Data from GitHub, HN & Dev.to",
-    topicsLabel: "INTERESTS",
-    rss: "RSS",
-    rssHint: "Open RSS feed",
-    archive: {
-      title: "Daily Archive",
-      empty: "No archived days yet",
-      loading: "Loading archive…",
-      error: "Archive unavailable",
-      refresh: "Refresh",
-    },
-    topics: {
-      ai: "AI", web: "Web", backend: "Backend", devops: "DevOps",
-      mobile: "Mobile", rust: "Rust", python: "Python",
-      javascript: "JavaScript", go: "Go", security: "Security",
-      data: "Data", oss: "OSS",
-    },
-    meta: { pts: "pts", by: "by" },
-  },
   tr: {
-    subtitle: "G\u00dcNL\u00dcK GEL\u0130\u015eT\u0130R\u0130C\u0130 \u00d6ZET\u0130N",
-    blurb: "Geli\u015ftiricilerin bug\u00fcn ne yapt\u0131\u011f\u0131, ne konu\u015ftu\u011fu ve ne \u00f6\u011frendi\u011fi \u2014 3 dakikada.",
-    quick: {
-      title: "H\u0131zl\u0131 Bak\u0131\u015f",
-      github: "En Pop\u00fcler Repo",
-      hn: "En \u00c7ok Tart\u0131\u015f\u0131lan",
-      devto: "\u00d6ne \u00c7\u0131kan Makale",
-    },
-    refresh: "Yenile",
-    loading: "Y\u00fckleniyor\u2026",
-    tryAgain: "Tekrar Dene",
-    github: { title: "GitHub Trend" },
-    hn: { title: "Hacker News" },
-    devto: { title: "Dev.to Trend" },
-    hints: {
-      github: "A\u00e7\u0131k kaynaktaki y\u00fckselenler",
-      hn: "Toplulu\u011fun tart\u0131\u015ft\u0131klar\u0131",
-      devto: "Geli\u015ftiricilerden pratik okumalar",
-    },
-    ai: {
-      title: "AI G\u00fcnl\u00fck \u00d6zet",
-      analyzing: "G\u00fcn\u00fcn geli\u015ftirici trendleri analiz ediliyor\u2026",
-      learnTitle: "\ud83d\udcda Bug\u00fcn \u00d6\u011frenilecek Konu",
-      insightLabel: "\u0130\u00e7g\u00f6r\u00fc",
-      share: "Payla\u015f",
-      shared: "Payla\u015f\u0131ld\u0131",
-      copied: "Kopyaland\u0131",
-      shareFailed: "Hata",
-    },
-    sources: { github: "GitHub Trend", hn: "Hacker News", devto: "Dev.to Makaleler" },
-    footer: "Umut taraf\u0131ndan \u2665 ile yap\u0131ld\u0131 \u00b7 Veriler: GitHub, HN & Dev.to",
-    topicsLabel: "\u0130LG\u0130 ALANLARI",
-    rss: "RSS",
-    rssHint: "RSS ak\u0131\u015f\u0131n\u0131 a\u00e7",
-    archive: {
-      title: "G\u00fcnl\u00fck Ar\u015fiv",
-      empty: "Hen\u00fcz ar\u015fiv yok",
-      loading: "Ar\u015fiv y\u00fckleniyor\u2026",
-      error: "Ar\u015fiv kullan\u0131lam\u0131yor",
-      refresh: "Yenile",
-    },
-    topics: {
-      ai: "Yapay Zeka", web: "Web", backend: "Backend", devops: "DevOps",
-      mobile: "Mobil", rust: "Rust", python: "Python",
-      javascript: "JavaScript", go: "Go", security: "G\u00fcvenlik",
-      data: "Veri", oss: "A\u00e7\u0131k Kaynak",
-    },
-    meta: { pts: "puan", by: "" },
+    tagline: "Backend geliştiricinin sabah özeti",
+    switchLang: "EN",
+    switchLangLabel: "Switch to English",
+    toLight: "Açık temaya geç",
+    toDark: "Koyu temaya geç",
+    todayTitle: (count) => `Bugünün ${count}’${TR_SUFFIXES[count]}`,
+    dayTitle: (count) => `Günün ${count}’${TR_SUFFIXES[count]}`,
+    chooseDay: "Gün seç",
+    previousDay: "Önceki gün",
+    nextDay: "Sonraki gün",
+    security: "Önemli: güvenlik",
+    why: "Seni neden ilgilendiriyor?",
+    learn: "Bugün öğren",
+    others: "Diğer haberler",
+    filterLabel: "Başlığa göre süz",
+    all: "Hepsi",
+    noOthers: "Bu başlıkta bugün başka haber yok.",
+    points: "puan",
+    opensSource: "kaynağı yeni sekmede açar",
+    whatHappened: "Ne oldu?",
+    whatChanged: "Ne değişti?",
+    facts: "Sürümler ve rakamlar",
+    goToSource: "Kaynağa git",
+    aiNote: (source) => `Bu özeti AI, ${source} yazısından hazırladı. Karar vermeden önce kaynağa da bak.`,
+    nextStory: "Sıradaki haber",
+    loading: "Haberler yükleniyor…",
+    empty: "İlk özet yarın sabah hazır olacak.",
+    notFound: "Bu gün ya da haber arşivde yok.",
+    error: "Haberler yüklenemedi. Bağlantını kontrol edip tekrar dene.",
+    retry: "Tekrar dene",
+    backToLatest: "Bugünün haberlerine dön",
+    footer: "Her sabah hazırlanır. Haberleri kod seçer, özetleri AI yazar.",
+    madeBy: "Umut tarafından yapıldı",
+    categories: { java: "Java & Spring", data: "Veri", architecture: "Mimari", devops: "DevOps", ai: "AI & Araçlar" },
+  },
+  en: {
+    tagline: "The backend developer’s morning digest",
+    switchLang: "TR",
+    switchLangLabel: "Türkçeye geç",
+    toLight: "Switch to light theme",
+    toDark: "Switch to dark theme",
+    todayTitle: (count) => `Today’s ${count}`,
+    dayTitle: (count) => `The day’s ${count}`,
+    chooseDay: "Choose a day",
+    previousDay: "Previous day",
+    nextDay: "Next day",
+    security: "Important: security",
+    why: "Why it matters to you",
+    learn: "Learn today",
+    others: "Other news",
+    filterLabel: "Filter by topic",
+    all: "All",
+    noOthers: "No other news on this topic today.",
+    points: "points",
+    opensSource: "opens the source in a new tab",
+    whatHappened: "What happened?",
+    whatChanged: "What changed?",
+    facts: "Versions and figures",
+    goToSource: "Go to the source",
+    aiNote: (source) => `AI wrote this summary from the ${source} post. Check the source before you decide.`,
+    nextStory: "Next story",
+    loading: "Loading the news…",
+    empty: "The first digest will be ready tomorrow morning.",
+    notFound: "This day or story is not in the archive.",
+    error: "The news could not be loaded. Check your connection and try again.",
+    retry: "Try again",
+    backToLatest: "Back to today’s news",
+    footer: "Prepared every morning. Code picks the news, AI writes the summaries.",
+    madeBy: "Made by Umut",
+    categories: { java: "Java & Spring", data: "Data", architecture: "Architecture", devops: "DevOps", ai: "AI & Tools" },
   },
 });
+
+const STORAGE_KEY = "devdaily:lang";
+
+const getInitialLang = () =>
+  readPreference(STORAGE_KEY, ["tr", "en"]) || (navigator.language?.startsWith("tr") ? "tr" : "en");
 
 const I18nContext = createContext(null);
 
@@ -111,20 +91,21 @@ export const useI18n = () => {
   return ctx;
 };
 
-const getInitialLang = () => {
-  try {
-    return navigator.language?.slice(0, 2) === "tr" ? "tr" : "en";
-  } catch {
-    return "en";
-  }
-};
-
 export const I18nProvider = ({ children }) => {
   const [lang, setLang] = useState(getInitialLang);
-  const t = translations[lang];
-  const toggle = useCallback(() => setLang((p) => (p === "en" ? "tr" : "en")), []);
+
+  useLayoutEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const toggleLang = useCallback(() => {
+    const next = lang === "tr" ? "en" : "tr";
+    savePreference(STORAGE_KEY, next);
+    setLang(next);
+  }, [lang]);
+
   return (
-    <I18nContext.Provider value={{ t, lang, toggleLang: toggle }}>
+    <I18nContext.Provider value={{ t: translations[lang], lang, toggleLang }}>
       {children}
     </I18nContext.Provider>
   );
