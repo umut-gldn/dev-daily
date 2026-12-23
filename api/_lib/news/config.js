@@ -25,6 +25,18 @@ export const NEWS_CONFIG = Object.freeze({
     minTopScore: 40,
     textMaxLength: 6000,
   },
+  ai: {
+    timeoutMs: 30000,
+    maxTokens: 3000,
+    sourceTextMaxLength: 5000,
+    maxFailuresPerProvider: 2,
+    deadlineMs: 240 * 1000, // the job itself may run 300 seconds
+  },
+  storage: {
+    keepDays: 120,
+    lockSeconds: 300,
+  },
+  timeZone: "Europe/Istanbul",
   categoryKeywords: {
     java: ["java", "jvm", "jdk", "openjdk", "spring boot", "spring framework", "spring cloud", "spring security", "spring ai", "kotlin", "quarkus", "micronaut", "hibernate", "graalvm", "jakarta ee", "gradle", "maven"],
     data: ["postgres", "postgresql", "mysql", "sqlite", "redis", "valkey", "kafka", "sql", "nosql", "mongodb", "cassandra", "clickhouse", "elasticsearch", "iceberg", "database", "databases", "replication", "big data"],

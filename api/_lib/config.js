@@ -23,6 +23,7 @@ export const SERVER_CONFIG = Object.freeze({
         model: "gemini-3.8-flash",
         apiKeyEnv: "GEMINI_API_KEY",
         reasoningEffort: "minimal",
+        minIntervalMs: 6000,
       },
       {
         name: "groq",
@@ -30,6 +31,7 @@ export const SERVER_CONFIG = Object.freeze({
         model: "openai/gpt-oss-120b",
         apiKeyEnv: "GROQ_API_KEY",
         reasoningEffort: "low",
+        minIntervalMs: 30000, // free plan allows 8K tokens per minute
       },
     ],
   },

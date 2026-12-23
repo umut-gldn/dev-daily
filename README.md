@@ -31,6 +31,9 @@ GitHub repo'yu Vercel'e import et, environment variable'ları ekle, deploy et.
 |----------|---------|----------|
 | `GEMINI_API_KEY` | Hayır | AI özet (ana model) |
 | `GROQ_API_KEY` | Hayır | AI özet (yedek model) |
+| `KV_REST_API_URL` | Evet | Redis, Vercel'deki Upstash eklentisi ekler |
+| `KV_REST_API_TOKEN` | Evet | Redis, Vercel'deki Upstash eklentisi ekler |
+| `CRON_SECRET` | Evet | Sabah görevini korur, en az 16 harf/rakam |
 | `GITHUB_TOKEN` | Hayır | GitHub rate limit boost |
 
 AI anahtarı olmadan da uygulama çalışır, AI özet yerine otomatik fallback gösterilir.

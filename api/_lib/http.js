@@ -11,6 +11,7 @@ export const fetchWithTimeout = async (url, options = {}) => {
     if (!response.ok) {
       const err = new Error(`HTTP ${response.status}`);
       err.status = response.status;
+      err.retryAfter = Number(response.headers?.get("retry-after")) || null;
       throw err;
     }
     return responseType === "text" ? await response.text() : await response.json();

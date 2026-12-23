@@ -1,7 +1,12 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "0 4 * * *" },
+    { "path": "/api/cron/daily", "schedule": "0 5 * * *" }
+  ],
   "functions": {
+    "api/cron/daily.js": { "maxDuration": 300 },
     "api/digest.js": { "maxDuration": 60 },
     "api/rss.js": { "maxDuration": 15 },
     "api/archive.js": { "maxDuration": 10 },
