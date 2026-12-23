@@ -1,5 +1,7 @@
 # Dev Daily
 
+**Canlı site:** [dev-daily-umut.vercel.app](https://dev-daily-umut.vercel.app)
+
 Backend geliştiricinin sabah özeti. Her sabah Java, veri, mimari, DevOps ve AI dünyasından 5 önemli haberi seçer, Türkçe ve İngilizce özetler.
 
 ## Nasıl çalışır?
