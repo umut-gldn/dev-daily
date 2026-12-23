@@ -2,7 +2,8 @@ import { test, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import handler from "../api/cron/daily.js";
 import { createAiClient } from "../api/_lib/news/aiClient.js";
-import { getDigest, listDates } from "../api/_lib/news/digestStore.js";
+import { getDigest, listDates, listQuestions, saveDigest, saveQuestion } from "../api/_lib/news/digestStore.js";
+import { isSameQuestion } from "../api/_lib/news/question.js";
 import { generateDailyDigest } from "../api/_lib/news/generate.js";
 import { acquireLock, clearMemoryStorage } from "../api/_lib/storage.js";
 
@@ -18,13 +19,18 @@ const FEEDS = {
 
 const part = (over = {}) => ({ title: "Başlık", summary: "Özet.", why: "Neden.", body: "Gövde.", changes: [{ label: "Gateway", text: "Düzeldi." }], ...over });
 const story = (over) => ({ tr: part(over), en: part(over), facts: [] });
-const overviewPart = { lead: "Giriş.", learnTitle: "Konu", learnText: "Neden." };
+const overviewPart = { lead: "Giriş." };
 const overview = (prompt) => {
   const count = Number(prompt.match(/versions of the (\d+) other/)[1]);
   return { tr: overviewPart, en: overviewPart, otherTitlesTr: Array.from({ length: count }, (_, i) => `Başlık ${i + 1}`) };
 };
 const completion = (value) => Response.json({ choices: [{ message: { content: typeof value === "string" ? value : JSON.stringify(value) } }] });
-const goodAnswer = (prompt) => completion(prompt.includes("otherTitlesTr") ? overview(prompt) : story());
+const isOverview = (prompt) => prompt.includes("otherTitlesTr");
+const isQuestion = (prompt) => prompt.includes("<earlier_questions>");
+const isStory = (prompt) => !isOverview(prompt) && !isQuestion(prompt);
+const questionPart = (question) => ({ question, answer: "Bağlantıları paylaştırır, sayı düşük kalır.", extra: "Transaction modunu da söyle." });
+const question = (text = "HikariCP varken PgBouncer’a neden ihtiyaç duyulur?", over = {}) => ({ story: 2, tr: questionPart(text), en: questionPart("Why PgBouncer?"), ...over });
+const goodAnswer = (prompt) => completion(isOverview(prompt) ? overview(prompt) : isQuestion(prompt) ? question() : story());
 
 let calls;
 let time;
@@ -115,19 +121,20 @@ test("both down: the list is still saved and the next run fills the texts", asyn
 });
 
 test("a second run asks only for the missing story", async () => {
-  fakeInternet({ gemini: (p) => (p.includes("PgBouncer") && !p.includes("otherTitlesTr") ? completion("sorry") : goodAnswer(p)), groq: () => completion("sorry") });
+  fakeInternet({ gemini: (p) => (p.includes("PgBouncer") && isStory(p) ? completion("sorry") : goodAnswer(p)), groq: () => completion("sorry") });
   assert.equal((await run()).status, "partial");
   mock.restoreAll();
   calls = [];
   fakeInternet();
   assert.equal((await run()).status, "created");
-  assert.equal(calls.filter((c) => !c.prompt.includes("otherTitlesTr")).length, 1);
+  assert.equal(calls.length, 1, "the day text and the question are kept");
+  assert.ok(isStory(calls[0].prompt));
 });
 
 test("an invented version is rejected, a real one is accepted", async () => {
   let first = true;
   fakeInternet({ gemini: (prompt) => {
-    if (!prompt.includes("Spring Cloud") || prompt.includes("otherTitlesTr")) return goodAnswer(prompt);
+    if (!prompt.includes("Spring Cloud") || !isStory(prompt)) return goodAnswer(prompt);
     const version = first ? "9.9.9" : "2026.0.1";
     first = false;
     return completion({ ...story({ body: `Sürüm ${version} çıktı.` }), facts: [{ label: "Gateway", value: "5.1.1" }, { label: "Fake", value: "7.7.7" }] });
@@ -142,7 +149,7 @@ test("an invented CVE is rejected even when it is written with special hyphens",
   const invented = story({ body: "CVE\u20112026\u201199999 kapatıldı." });
   const real = story({ body: "CVE\u20112026\u201159461 kapatıldı." });
   const answers = [invented, real];
-  fakeInternet({ gemini: (p) => (p.includes("Spring Cloud") && !p.includes("otherTitlesTr") ? completion(answers.shift()) : goodAnswer(p)) });
+  fakeInternet({ gemini: (p) => (p.includes("Spring Cloud") && isStory(p) ? completion(answers.shift()) : goodAnswer(p)) });
   await run();
   const spring = (await getDigest("2026-12-23")).top.find((item) => item.title.includes("Spring"));
   assert.equal(spring.content.tr.body, "CVE-2026-59461 kapatıldı.");
@@ -164,7 +171,7 @@ test("the request uses only settings the providers accept", async () => {
 test("Turkish without Turkish letters is rejected and the next model writes it", async () => {
   // What gemini-3.5-flash-lite really wrote on 23 December 2026
   const broken = { title: "PgBouncer 1.26.2 Guvenlik Surumu Yayinlandi", summary: "Guvenlik aciklarini kapatan PgBouncer 1.26.2 surumu cikti.", why: "Tum kullanicilarin bu guncellemeyi yapmasi oneriliyor.", body: "PostgreSQL icin hafif baglanti havuzlayicisi olan PgBouncer yeni surumunu duyurdu." };
-  fakeInternet({ gemini: (p) => (p.includes("PgBouncer 1.26.2") && !p.includes("otherTitlesTr") ? completion({ ...story(), tr: part(broken) }) : goodAnswer(p)) });
+  fakeInternet({ gemini: (p) => (p.includes("PgBouncer 1.26.2") && isStory(p) ? completion({ ...story(), tr: part(broken) }) : goodAnswer(p)) });
   assert.equal((await run()).status, "created");
   const item = (await getDigest("2026-12-23")).top.find((i) => i.title.includes("PgBouncer"));
   assert.equal(item.content.tr.title, "Başlık");
@@ -173,7 +180,7 @@ test("Turkish without Turkish letters is rejected and the next model writes it",
 
 test("other titles that were not translated are rejected", async () => {
   const lazy = (p) => {
-    if (!p.includes("otherTitlesTr")) return goodAnswer(p);
+    if (!isOverview(p)) return goodAnswer(p);
     const titles = p.split('name="Other titles">')[1].match(/^\d+\. .+$/gm).map((line) => line.replace(/^\d+\. /, ""));
     return completion({ ...overview(p), otherTitlesTr: titles });
   };
@@ -185,7 +192,7 @@ test("other titles that were not translated are rejected", async () => {
 });
 
 test("Turkish titles are never put on the wrong story", async () => {
-  const short = (p) => (p.includes("otherTitlesTr") ? completion({ ...overview(p), otherTitlesTr: ["tek", "iki", "üç", "dört"] }) : goodAnswer(p));
+  const short = (p) => (isOverview(p) ? completion({ ...overview(p), otherTitlesTr: ["tek", "iki", "üç", "dört"] }) : goodAnswer(p));
   fakeInternet({ gemini: short, groq: short });
   await run();
   assert.equal((await getDigest("2026-12-23")).overview, null);
@@ -223,6 +230,61 @@ test("a crash releases the lock", async () => {
   await assert.rejects(run());
   fakeInternet();
   assert.equal((await run()).status, "created");
+});
+
+test("the question of the day belongs to one of the five stories and goes to the archive", async () => {
+  fakeInternet();
+  await run();
+  const digest = await getDigest("2026-12-23");
+  assert.equal(digest.question.storyId, digest.top[1].id);
+  assert.equal(digest.question.category, digest.top[1].category);
+  assert.equal(digest.question.tr.storyTitle, "Başlık");
+  assert.deepEqual(await listQuestions(), [{ date: "2026-12-23", ...digest.question }]);
+  await run({ force: true });
+  assert.equal((await listQuestions()).length, 1, "a forced run replaces the question of the day");
+});
+
+test("a question that was asked before is rejected, also when it is rephrased", async () => {
+  await saveQuestion("2026-12-20", question("PgBouncer’a HikariCP varken neden ihtiyaç duyulur?"));
+  const texts = ["HikariCP varken PgBouncer’a neden ihtiyaç duyulur?", "Outbox pattern hangi sorunu çözer?"];
+  fakeInternet({ gemini: (p) => (isQuestion(p) ? completion(question(texts.shift())) : goodAnswer(p)) });
+  await run();
+  assert.equal((await getDigest("2026-12-23")).question.tr.question, "Outbox pattern hangi sorunu çözer?");
+  assert.match(calls.find((c) => isQuestion(c.prompt)).prompt, /- PgBouncer’a HikariCP/);
+});
+
+test("different questions about the same topic are allowed", () => {
+  assert.equal(isSameQuestion("Kafka’da aynı mesaj iki kez gelirse ne yaparsın?", "Kafka’da partition sayısı neyi belirler?"), false);
+  assert.equal(isSameQuestion("Index sorguyu nasıl hızlandırır?", "Index yazma işlemini neden yavaşlatır?"), false);
+  assert.equal(isSameQuestion("Optimistic ve pessimistic lock farkı nedir?", "Optimistic lock ile pessimistic lock arasındaki fark nedir?"), true);
+});
+
+test("questions about a release or without Turkish letters are rejected", async () => {
+  const bad = [question("PgBouncer 1.26.2 ile ne değişti?"), question("Outbox nedir?", { story: 9 }), question("Outbox pattern’i anlat"),
+    question("Baglanti havuzu nedir?", { tr: { question: "Baglanti havuzu nedir?", answer: "Hazir baglantilari paylastirir.", extra: "Sayisi onemli." } })];
+  for (const answer of bad) {
+    clearMemoryStorage();
+    const fake = (p) => (isQuestion(p) ? completion(answer) : goodAnswer(p));
+    fakeInternet({ gemini: fake, groq: fake });
+    assert.equal((await run()).status, "partial");
+    const digest = await getDigest("2026-12-23");
+    assert.equal(digest.question, null);
+    assert.ok(digest.top.every((item) => item.content) && digest.overview, "the news is not affected");
+    assert.deepEqual(await listQuestions(), []);
+    mock.restoreAll();
+    mock.method(console, "error", () => {});
+  }
+});
+
+test("a day written before the questions existed gets only its question", async () => {
+  fakeInternet();
+  await run();
+  const { question: removed, ...old } = await getDigest("2026-12-23");
+  await saveDigest(old);
+  calls = [];
+  assert.equal((await run()).status, "created");
+  assert.equal(calls.length, 1);
+  assert.ok(removed && isQuestion(calls[0].prompt));
 });
 
 test("the job address refuses visitors", async () => {

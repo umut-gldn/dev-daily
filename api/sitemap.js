@@ -18,13 +18,13 @@ export default async function handler(req, res) {
     const stories = digests.flatMap((digest) =>
       digest.top.filter((item) => item.content).map((item) => buildUrl(`${siteUrl}/haber/${digest.date}/${item.id}`, digest.date))
     );
-    const home = dates[0] ? [buildUrl(`${siteUrl}/`, dates[0])] : [];
+    const pages = dates[0] ? [buildUrl(`${siteUrl}/`, dates[0]), buildUrl(`${siteUrl}/sorular`, dates[0])] : [];
 
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
     res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
     return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...home, ...stories].join("\n")}
+${[...pages, ...stories].join("\n")}
 </urlset>`);
   } catch (error) {
     console.error(`Sitemap could not be built: ${error.message}`);

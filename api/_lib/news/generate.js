@@ -1,15 +1,19 @@
 import { createAiClient } from "./aiClient.js";
 import { collectNews } from "./collect.js";
-import { getDigest, listFeaturedIds, lockGeneration, saveDigest, toDateKey, unlockGeneration } from "./digestStore.js";
+import { getDigest, listFeaturedIds, listQuestions, lockGeneration, saveDigest, saveQuestion, toDateKey, unlockGeneration } from "./digestStore.js";
+import { writeQuestion } from "./question.js";
 import { selectNews } from "./select.js";
 import { summarizeDay, summarizeStory } from "./summarize.js";
 
 const toPublicItem = ({ id, category, sourceLabel, url, publishedAt, points, isSecurity, title }) =>
   ({ id, category, sourceLabel, url, publishedAt, points, isSecurity, title });
 
-const countTexts = (digest) => digest.top.filter((item) => item.content).length + (digest.overview ? 1 : 0);
+const countTexts = (digest) =>
+  digest.top.filter((item) => item.content).length + (digest.overview ? 1 : 0) + (digest.question ? 1 : 0);
 
-const isComplete = (digest) => countTexts(digest) === digest.top.length + 1;
+const isComplete = (digest) => countTexts(digest) === digest.top.length + 2;
+
+const hasSameItems = (first, second) => first.map((item) => item.id).join() === second.map((item) => item.id).join();
 
 const buildDigest = async (date, now, existing, ai) => {
   const { items, failedSources } = await collectNews(now);
@@ -30,9 +34,15 @@ const buildDigest = async (date, now, existing, ai) => {
     title: item.content?.en.title || item.title,
     summary: item.content?.en.summary || "",
   }));
-  const overview = await summarizeDay(ai, stories, others);
+  // Titles in the overview are matched by position, so it is kept only when the list is the same
+  const keepsOverview = existing?.overview && hasSameItems(existing.others, others);
+  const overview = keepsOverview ? existing.overview : await summarizeDay(ai, stories, others);
 
-  return { date, generatedAt: new Date().toISOString(), failedSources, overview, top, others };
+  const earlierQuestions = (await listQuestions()).filter((question) => question.date !== date);
+  const keepsQuestion = existing?.question && top.some((item) => item.id === existing.question.storyId);
+  const question = keepsQuestion ? existing.question : await writeQuestion(ai, top, earlierQuestions);
+
+  return { date, generatedAt: new Date().toISOString(), failedSources, overview, question, top, others };
 };
 
 export const generateDailyDigest = async ({ now = new Date(), force = false, ai = createAiClient() } = {}) => {
@@ -47,6 +57,7 @@ export const generateDailyDigest = async ({ now = new Date(), force = false, ai 
     if (existing && countTexts(digest) < countTexts(existing)) return { status: "kept", date };
 
     await saveDigest(digest);
+    if (digest.question) await saveQuestion(date, digest.question);
     return {
       status: isComplete(digest) ? "created" : "partial",
       date,

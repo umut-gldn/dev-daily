@@ -10,9 +10,10 @@ Backend geliştiricinin sabah özeti. Her sabah Java, veri, mimari, DevOps ve AI
 2. **Ele ve puanla:** Tekrarlar ve 10 günden eski haberler atılır, her haber 5 başlıktan birine girer
 3. **5'i seç:** Başlık başına en fazla 2 haber, güvenlik güncellemeleri önde, bir kez seçilen tekrar gelmez
 4. **AI yazar:** Gemini özetler, yoğunsa daha küçük Gemini modeli, o da olmazsa Groq devreye girer. Kaynakta olmayan sürüm ve CVE numaraları reddedilir
-5. **Sakla:** Sonuç Redis'e yazılır, site sadece hazır kaydı okur
+5. **Soru:** AI günün konularından bir mülakat sorusu ve cevabı yazar, daha önce sorulan reddedilir. Hepsi `/sorular` sayfasında
+6. **Sakla:** Sonuç Redis'e yazılır, site sadece hazır kaydı okur
 
-Haberleri kod seçer, AI sadece metni yazar. AI çalışmazsa site haberleri orijinal başlıklarıyla gösterir.
+Haberleri kod seçer, AI sadece metinleri ve günün sorusunu yazar. AI çalışmazsa site haberleri orijinal başlıklarıyla gösterir.
 
 ## Kurulum
 
@@ -39,6 +40,7 @@ npm run dev     # siteyi açar, /api isteklerini 3000 portuna yollar
 ```
 GET /api/digest                  en son gün
 GET /api/digest?date=YYYY-MM-DD  geçmiş bir gün
+GET /api/questions               mülakat soruları, en yenisi önce
 GET /api/rss?lang=tr             son 7 günün RSS akışı
 ```
 

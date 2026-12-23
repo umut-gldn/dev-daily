@@ -1,6 +1,5 @@
+import { LANGUAGES, askAndSign, assertTurkishLetters, assertVersionsInSource, normalizeHyphens, readString } from "./aiText.js";
 import { NEWS_CONFIG } from "./config.js";
-
-const LANGUAGES = ["tr", "en"];
 
 const STYLE_RULES = `Rules:
 - Use ONLY facts from the source below. Never add versions, numbers, names or dates that are not in it.
@@ -36,10 +35,8 @@ ${item.text.slice(0, NEWS_CONFIG.ai.sourceTextMaxLength)}
 const buildOverviewPrompt = (stories, others) => `You write the opening of a morning digest for backend developers.
 
 JSON shape:
-{"tr": {"lead": "", "learnTitle": "", "learnText": ""}, "en": {"lead": "", "learnTitle": "", "learnText": ""}, "otherTitlesTr": []}
+{"tr": {"lead": ""}, "en": {"lead": ""}, "otherTitlesTr": []}
 - lead: 1-2 sentences on what matters most today; security updates come first
-- learnTitle: one concept behind one of the top stories that can be studied in an hour, up to 50 characters
-- learnText: 1-2 sentences, the question it answers and which story it helps to understand
 - otherTitlesTr: Turkish versions of the ${others.length} other titles, same order, same count
 
 ${STYLE_RULES}
@@ -50,34 +47,6 @@ ${stories.map((s, i) => `${i + 1}. ${s.title}: ${s.summary}`).join("\n")}
 <source name="Other titles">
 ${others.map((o, i) => `${i + 1}. ${o.title}`).join("\n")}
 </source>`;
-
-// AI models like special hyphens, which would hide "CVE‑2026‑1" from the check below
-const normalizeHyphens = (text) => text.replace(/[\u2010-\u2012]/g, "-");
-
-const readString = (value, name, maxLength) => {
-  const text = typeof value === "string" ? normalizeHyphens(value).replace(/[*`]/g, "").replace(/\s+/g, " ").trim() : "";
-  if (!text) throw new Error(`Missing field: ${name}`);
-  if (text.length > maxLength) throw new Error(`Field too long: ${name}`);
-  return text;
-};
-
-// Small models sometimes write Turkish without its letters; real text of this length always has enough "ı"
-const assertTurkishLetters = (text) => {
-  const letters = text.match(/\p{L}/gu) || [];
-  const dotless = letters.filter((letter) => letter === "ı").length;
-  if (dotless < letters.length * 0.01 || !/[şğ]/i.test(text)) throw new Error("Turkish letters are missing");
-};
-
-// Full versions (4.2.1) and CVE numbers are what readers act on, so each one must exist in the source
-const assertVersionsInSource = (text, source) => {
-  const found = text.match(/CVE-\d{4}-\d+|(?<![\d.])\d+(?:\.\d+){2,}(?![\d.]*\d)/gi) || [];
-  for (const value of found) {
-    const isTurkishFormat = /^\d{1,3}(\.\d{3})+$|^\d{1,2}\.\d{1,2}\.\d{4}$/.test(value); // 1.000.000 or 18.12.2026
-    if (!isTurkishFormat && !source.toLowerCase().includes(value.toLowerCase())) {
-      throw new Error(`Not in the source: ${value}`);
-    }
-  }
-};
 
 const readChanges = (changes) =>
   (Array.isArray(changes) ? changes : []).slice(0, 4).map((change) => ({
@@ -113,11 +82,7 @@ const validateStory = (item) => (answer) => {
 const validateOverview = (source, others) => (answer) => {
   const overview = {};
   for (const lang of LANGUAGES) {
-    overview[lang] = {
-      lead: readString(answer?.[lang]?.lead, `${lang}.lead`, 400),
-      learnTitle: readString(answer?.[lang]?.learnTitle, `${lang}.learnTitle`, 90),
-      learnText: readString(answer?.[lang]?.learnText, `${lang}.learnText`, 400),
-    };
+    overview[lang] = { lead: readString(answer?.[lang]?.lead, `${lang}.lead`, 400) };
   }
   const titles = answer.otherTitlesTr;
   // A wrong count would put titles on the wrong links
@@ -125,14 +90,9 @@ const validateOverview = (source, others) => (answer) => {
   overview.otherTitlesTr = titles.map((title) => readString(title, "otherTitlesTr", 200));
   const untranslated = overview.otherTitlesTr.filter((title, i) => title === normalizeHyphens(others[i].title)).length;
   if (untranslated > others.length / 2) throw new Error("Other titles are not translated");
-  assertTurkishLetters([overview.tr.lead, overview.tr.learnText, ...overview.otherTitlesTr].join(" "));
+  assertTurkishLetters([overview.tr.lead, ...overview.otherTitlesTr].join(" "));
   assertVersionsInSource(JSON.stringify(overview), source);
   return overview;
-};
-
-const askAndSign = async (ai, prompt, validate) => {
-  const result = await ai.ask(prompt, validate);
-  return result && { ...result.answer, writtenBy: result.writtenBy };
 };
 
 export const summarizeStory = (ai, item) => askAndSign(ai, buildStoryPrompt(item), validateStory(item));

@@ -1,9 +1,10 @@
 import { acquireLock, getJson, releaseLock, setJson, updateJson } from "../storage.js";
 import { NEWS_CONFIG } from "./config.js";
 
-const { keepDays, lockSeconds } = NEWS_CONFIG.storage;
+const { keepDays, keepQuestions, lockSeconds } = NEWS_CONFIG.storage;
 
 const DATES_KEY = "news:dates";
+const QUESTIONS_KEY = "news:questions";
 const LOCK_KEY = "news:lock";
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -30,6 +31,16 @@ export const listFeaturedIds = async (today) => {
   const digests = await Promise.all(dates.map(getDigest));
   return digests.flatMap((digest) => (digest?.top || []).map((item) => item.id));
 };
+
+// Newest first; one question per day
+export const listQuestions = async () => (await getJson(QUESTIONS_KEY)) || [];
+
+export const saveQuestion = (date, question) =>
+  updateJson(QUESTIONS_KEY, (questions) =>
+    [{ date, ...question }, ...(questions || []).filter((item) => item.date !== date)]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, keepQuestions)
+  );
 
 export const lockGeneration = () => acquireLock(LOCK_KEY, lockSeconds);
 export const unlockGeneration = () => releaseLock(LOCK_KEY);

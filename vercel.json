@@ -3,6 +3,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/haber/:date/:id", "destination": "/api/story?date=:date&id=:id" },
+    { "source": "/sorular", "destination": "/api/questions-page" },
     { "source": "/haber/:path*", "destination": "/index.html" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ],
@@ -24,6 +25,8 @@
   "functions": {
     "api/cron/daily.js": { "maxDuration": 300 },
     "api/digest.js": { "maxDuration": 10 },
+    "api/questions.js": { "maxDuration": 10 },
+    "api/questions-page.js": { "maxDuration": 10 },
     "api/rss.js": { "maxDuration": 10 },
     "api/sitemap.js": { "maxDuration": 10 },
     "api/story.js": { "maxDuration": 10 }

@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchDigest } from "../services/digest";
+import { readInitialData } from "../lib/initialData";
+import { fetchDigest } from "../services/api";
 
 const LATEST = "latest";
-
-// Story pages arrive with their day inside, see api/story.js
-const readInitialDay = () => {
-  const element = document.getElementById("initial-digest");
-  return element ? JSON.parse(element.textContent) : null;
-};
 
 // Days already seen open at once, also when the reader comes back from a story
 const loadedDays = new Map();
@@ -17,7 +12,7 @@ const remember = (key, data) => {
   loadedDays.set(data.digest.date, data);
 };
 
-const initialDay = readInitialDay();
+const initialDay = readInitialData("initial-digest");
 if (initialDay) loadedDays.set(initialDay.digest.date, initialDay);
 
 export const useDigest = (date) => {

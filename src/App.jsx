@@ -3,6 +3,7 @@ import { I18nProvider } from "./i18n";
 import { RouterProvider, useRoute } from "./router";
 import { Header } from "./components/Header";
 import { HomePage } from "./components/HomePage";
+import { QuestionsPage } from "./components/QuestionsPage";
 import { StoryPage } from "./components/StoryPage";
 import { Footer } from "./components/Footer";
 
@@ -11,9 +12,9 @@ const AppContent = () => {
   return (
     <div className="page">
       <Header />
-      {route.name === "story"
-        ? <StoryPage date={route.date} id={route.id} />
-        : <HomePage date={route.date} />}
+      {route.name === "story" && <StoryPage date={route.date} id={route.id} />}
+      {route.name === "questions" && <QuestionsPage />}
+      {route.name === "home" && <HomePage date={route.date} />}
       <Footer />
     </div>
   );

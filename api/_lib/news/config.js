@@ -32,6 +32,7 @@ export const NEWS_CONFIG = Object.freeze({
   },
   storage: {
     keepDays: 120,
+    keepQuestions: 365,
     lockSeconds: 300,
   },
   timeZone: "Europe/Istanbul",

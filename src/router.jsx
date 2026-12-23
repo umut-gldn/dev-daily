@@ -2,11 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { flushSync } from "react-dom";
 
 export const homePath = (date) => (date ? `/?date=${date}` : "/");
+export const QUESTIONS_PATH = "/sorular";
 export const storyPath = (date, id) => `/haber/${date}/${id}`;
 
 const readRoute = () => {
   const [, page, date, id] = window.location.pathname.split("/");
   if (page === "haber" && date && id) return { name: "story", date, id };
+  if (window.location.pathname === QUESTIONS_PATH) return { name: "questions" };
   return { name: "home", date: new URLSearchParams(window.location.search).get("date") };
 };
 

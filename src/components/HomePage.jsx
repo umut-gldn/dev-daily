@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useI18n } from "../i18n";
 import { useDigest } from "../hooks/useDigest";
 import { isToday } from "../lib/format";
+import { DailyQuestion } from "./DailyQuestion";
 import { DayNav } from "./DayNav";
 import { OtherNews } from "./OtherNews";
 import { StatusMessage } from "./StatusMessage";
@@ -34,11 +35,8 @@ export const HomePage = ({ date }) => {
         <DayNav date={digest.date} previousDate={previousDate} nextDate={nextDate} />
       </section>
       <TopStories items={digest.top} date={digest.date} />
-      {overview && (
-        <section className="learn">
-          <h2>{t.learn}: {overview.learnTitle}</h2>
-          <p>{overview.learnText}</p>
-        </section>
+      {digest.question && (
+        <DailyQuestion key={`question-${digest.date}`} date={digest.date} question={digest.question} stories={digest.top} />
       )}
       {digest.others.length > 0 && (
         <OtherNews key={digest.date} items={digest.others} titlesTr={digest.overview?.otherTitlesTr} />

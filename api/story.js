@@ -1,15 +1,7 @@
-import { fetchWithRetry } from "./_lib/http.js";
 import { getDay } from "./_lib/news/day.js";
 import { buildStoryHtml } from "./_lib/news/storyHtml.js";
+import { getTemplate } from "./_lib/pageTemplate.js";
 import { getSiteUrl } from "./_lib/siteUrl.js";
-
-let template;
-
-// The built page is a static file of the same deployment, it is read once per instance
-const getTemplate = async (siteUrl) => {
-  template ??= await fetchWithRetry(`${siteUrl}/index.html`, { responseType: "text" });
-  return template;
-};
 
 const findStory = async (date, id) => {
   try {

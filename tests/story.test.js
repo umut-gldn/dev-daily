@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { XMLParser } from "fast-xml-parser";
 import storyHandler from "../api/story.js";
 import sitemapHandler from "../api/sitemap.js";
-import { saveDigest } from "../api/_lib/news/digestStore.js";
+import questionsHandler from "../api/questions.js";
+import questionsPageHandler from "../api/questions-page.js";
+import { saveDigest, saveQuestion } from "../api/_lib/news/digestStore.js";
 import { clearMemoryStorage } from "../api/_lib/storage.js";
 
 const template = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -59,10 +61,37 @@ test("unknown stories, days and stories without a text answer 404 and are not ca
   }
 });
 
-test("the sitemap lists the home page and only stories that have a page", async () => {
+test("the sitemap lists the main pages and only stories that have a page", async () => {
   const { body } = await request(sitemapHandler);
   const urls = new XMLParser().parse(body).urlset.url.map((url) => url.loc);
-  assert.deepEqual(urls, ["http://devdaily.test/", "http://devdaily.test/haber/2026-12-23/written"]);
+  assert.deepEqual(urls, ["http://devdaily.test/", "http://devdaily.test/sorular", "http://devdaily.test/haber/2026-12-23/written"]);
   clearMemoryStorage();
   assert.equal((await request(sitemapHandler)).code, 200);
+});
+
+const question = (text, storyId) => {
+  const part = { question: text, answer: "Cevap </script><b>x</b>", extra: "Ek", storyTitle: "Haber" };
+  return { category: "data", storyId, tr: part, en: part };
+};
+
+test("the questions page can be read without JavaScript and is safe", async () => {
+  await saveQuestion("2026-12-22", question("Eski soru?", "a"));
+  await saveQuestion("2026-12-23", question("Yeni soru <img src=x>?", "written"));
+  const { code, body } = await request(questionsPageHandler);
+  assert.equal(code, 200);
+  assert.match(body, /<link rel="canonical" href="http:\/\/devdaily\.test\/sorular"/);
+  assert.ok(body.indexOf("<h2>Yeni soru") < body.indexOf("<h2>Eski soru"), "newest first");
+  assert.doesNotMatch(body, /<img src=x>|<b>x<\/b>/);
+  const data = JSON.parse(body.match(/id="initial-questions">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(data.length, 2);
+});
+
+test("an old question loses its story link when that day is no longer kept", async () => {
+  await saveQuestion("2026-01-01", question("Eski soru?", "gone"));
+  await saveQuestion("2026-12-23", question("Yeni soru?", "written"));
+  const { questions } = (await request(questionsHandler)).body;
+  assert.deepEqual(questions.map((q) => q.storyId), ["written", null]);
+  clearMemoryStorage();
+  assert.deepEqual((await request(questionsHandler)).body.questions, []);
+  assert.equal((await request(questionsPageHandler)).code, 200, "before the first question");
 });
