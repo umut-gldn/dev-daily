@@ -48,6 +48,13 @@ test("a real day gives five stories from five categories, security first", () =>
   assert.ok(!titles([...top, ...others]).some((t) => /Chrome|Storybook|Stay Human/.test(t)), "frontend and leadership stay out");
 });
 
+test("a statement about security does not take the place of a real update", () => {
+  const statement = item("kubernetes", "devops", "Joint Statement on sorona.xyz and Vulnerability Disclosures", "15", { text: "Report security issues and security vulnerabilities only to the committee. CVE-2026-1 is an example." });
+  assert.equal(statement.isSecurity, false);
+  const { top } = selectNews([...realDay(), statement], { now });
+  assert.ok(!titles(top).includes(statement.title));
+});
+
 test("two versions of the same product are one story", () => {
   const { top, others } = selectNews(realDay(), { now });
   const all = titles([...top, ...others]);

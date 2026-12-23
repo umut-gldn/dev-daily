@@ -120,6 +120,29 @@ test("an invented version is rejected, a real one is accepted", async () => {
   assert.deepEqual(spring.content.facts, [{ label: "Gateway", value: "5.1.1" }]);
 });
 
+test("an invented CVE is rejected even when it is written with special hyphens", async () => {
+  const invented = story({ body: "CVE\u20112026\u201199999 kapatıldı." });
+  const real = story({ body: "CVE\u20112026\u201159461 kapatıldı." });
+  const answers = [invented, real];
+  fakeInternet({ gemini: (p) => (p.includes("Spring Cloud") && !p.includes("otherTitlesTr") ? completion(answers.shift()) : goodAnswer(p)) });
+  await run();
+  const spring = (await getDigest("2026-12-23")).top.find((item) => item.title.includes("Spring"));
+  assert.equal(spring.content.tr.body, "CVE-2026-59461 kapatıldı.");
+});
+
+test("the request uses only settings the providers accept", async () => {
+  const bodies = [];
+  fakeInternet({ gemini: () => new Response("", { status: 400 }) });
+  const fake = globalThis.fetch;
+  mock.method(globalThis, "fetch", (url, options) => {
+    if (options?.body) bodies.push(JSON.parse(options.body));
+    return fake(url, options);
+  });
+  await run();
+  assert.ok(bodies.some((b) => b.model.startsWith("gemini")) && bodies.some((b) => b.model.startsWith("openai/")));
+  assert.ok(bodies.every((b) => ["low", "medium", "high"].includes(b.reasoning_effort) && b.max_tokens > 0));
+});
+
 test("Turkish titles are never put on the wrong story", async () => {
   const short = (p) => (p.includes("otherTitlesTr") ? completion({ ...overview(p), otherTitlesTr: ["tek", "iki", "üç", "dört"] }) : goodAnswer(p));
   fakeInternet({ gemini: short, groq: short });

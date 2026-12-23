@@ -2,7 +2,7 @@ import { SERVER_CONFIG } from "../config.js";
 import { fetchWithTimeout } from "../http.js";
 import { NEWS_CONFIG } from "./config.js";
 
-const { timeoutMs, maxTokens, maxFailuresPerProvider, deadlineMs } = NEWS_CONFIG.ai;
+const { timeoutMs, maxFailuresPerProvider, deadlineMs } = NEWS_CONFIG.ai;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -22,7 +22,7 @@ const requestCompletion = async (provider, prompt) => {
     },
     body: JSON.stringify({
       model: provider.model,
-      max_tokens: maxTokens,
+      max_tokens: provider.maxTokens,
       temperature: 0.3,
       reasoning_effort: provider.reasoningEffort,
       messages: [{ role: "user", content: prompt }],
@@ -55,7 +55,7 @@ export const createAiClient = ({ clock = Date.now, wait = sleep } = {}) => {
           provider.failures = 0;
           return answer;
         } catch (error) {
-          console.error(`AI provider ${provider.name} failed: ${error.message}`);
+          console.error(`AI provider ${provider.name} failed: ${error.message} ${error.detail || ""}`);
           if (error.status === 429) {
             provider.failures += 1;
             provider.nextCallAt = clock() + (error.retryAfter || 30) * 1000;

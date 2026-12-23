@@ -1,8 +1,15 @@
 import { NEWS_CONFIG } from "./config.js";
 import { createNewsId, normalizeUrl } from "./text.js";
 
-const SECURITY_PATTERN = /\bCVE-\d{4}-\d+\b|\bsecurity (release|fix|fixes|update|issue|issues|vulnerabilit(y|ies))\b/i;
+const CVE_PATTERN = /\bCVE-\d{4}-\d+\b/i;
+const SECURITY_FIX_PATTERN = /\bsecurity (release|update|fix|fixes)\b/i;
+const VERSION_PATTERN = /\d+\.\d+/;
 const ROUNDUP_PATTERN = /^this week in\b|\broundup\b/i;
+
+// A security update is a released version with fixes; statements about security are ordinary news
+const isSecurityUpdate = (title, text) =>
+  CVE_PATTERN.test(title) ||
+  (VERSION_PATTERN.test(title) && (CVE_PATTERN.test(text) || SECURITY_FIX_PATTERN.test(`${title} ${text}`)));
 
 // Common shape for every source; returns null when the item cannot be shown
 export const createNewsItem = ({ source, sourceLabel, isOfficial, category, title, url, text, tags, publishedAt, points }) => {
@@ -26,6 +33,6 @@ export const createNewsItem = ({ source, sourceLabel, isOfficial, category, titl
     points: points ?? null,
     isRoundup,
     // Only official sources can raise a security alert, a blog post about a CVE is not one
-    isSecurity: Boolean(isOfficial) && !isRoundup && SECURITY_PATTERN.test(`${title} ${cleanText}`),
+    isSecurity: Boolean(isOfficial) && !isRoundup && isSecurityUpdate(title, cleanText),
   };
 };

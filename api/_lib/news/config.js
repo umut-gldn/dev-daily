@@ -27,7 +27,6 @@ export const NEWS_CONFIG = Object.freeze({
   },
   ai: {
     timeoutMs: 30000,
-    maxTokens: 3000,
     sourceTextMaxLength: 5000,
     maxFailuresPerProvider: 2,
     deadlineMs: 240 * 1000, // the job itself may run 300 seconds
