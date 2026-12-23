@@ -56,9 +56,17 @@ test("RSS is valid XML and links to the detail page only when there is one", asy
   const items = new XMLParser().parse(body).rss.channel.item;
   assert.equal(items.length, 6);
   assert.equal(items[0].title, "Türkçe <T>");
-  assert.equal(items[0].link, "https://devdaily.test/haber/2026-12-23/w-2026-12-23");
+  assert.equal(items[0].link, "http://devdaily.test/haber/2026-12-23/w-2026-12-23");
   assert.equal(items[1].link, "https://a.com/2?a=1&b=2");
   assert.match((await request(rssHandler, { lang: "en" })).body, /English/);
   clearMemoryStorage();
   assert.equal((await request(rssHandler)).code, 200, "empty feed before the first morning");
+});
+
+test("RSS links use the production address, not what the visitor sends", async () => {
+  process.env.VERCEL_PROJECT_PRODUCTION_URL = "real.example";
+  const { body } = await request(rssHandler);
+  delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  assert.match(body, /https:\/\/real\.example\/haber/);
+  assert.doesNotMatch(body, /devdaily\.test/);
 });

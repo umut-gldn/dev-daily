@@ -40,7 +40,6 @@ npm run dev     # siteyi açar, /api isteklerini 3000 portuna yollar
 GET /api/digest                  en son gün
 GET /api/digest?date=YYYY-MM-DD  geçmiş bir gün
 GET /api/rss?lang=tr             son 7 günün RSS akışı
-GET /api/cron/daily              sabah görevi (CRON_SECRET ister)
 ```
 
 ## Teknolojiler

@@ -3,6 +3,12 @@ import { buildRss } from "./_lib/news/rss.js";
 
 const RSS_DAYS = 7;
 
+// The production address comes from Vercel, so a request header cannot change the links
+const getSiteUrl = (req) => {
+  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return domain ? `https://${domain}` : `http://${req.headers.host}`;
+};
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
@@ -12,7 +18,7 @@ export default async function handler(req, res) {
     const dates = (await listDates()).slice(0, RSS_DAYS);
     const digests = (await Promise.all(dates.map(getDigest))).filter(Boolean);
     const xml = buildRss(digests, {
-      siteUrl: `https://${req.headers["x-forwarded-host"] || req.headers.host}`,
+      siteUrl: getSiteUrl(req),
       lang: req.query.lang === "en" ? "en" : "tr",
     });
     res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");
