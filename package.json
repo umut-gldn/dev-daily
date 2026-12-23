@@ -8,10 +8,13 @@
     "dev:web": "vite",
     "dev:api": "vercel dev --listen 3000",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test"
   },
   "dependencies": {
     "@vercel/analytics": "^1.6.1",
+    "entities": "^9.0.0",
+    "fast-xml-parser": "^5.12.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

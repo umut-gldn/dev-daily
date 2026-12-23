@@ -3,7 +3,7 @@ import { SERVER_CONFIG } from "./config.js";
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const fetchWithTimeout = async (url, options = {}) => {
-  const { timeoutMs = SERVER_CONFIG.limits.fetchTimeoutMs, ...fetchOptions } = options;
+  const { timeoutMs = SERVER_CONFIG.limits.fetchTimeoutMs, responseType = "json", ...fetchOptions } = options;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -13,7 +13,7 @@ export const fetchWithTimeout = async (url, options = {}) => {
       err.status = response.status;
       throw err;
     }
-    return await response.json();
+    return responseType === "text" ? await response.text() : await response.json();
   } catch (error) {
     if (error.name === "AbortError") {
       const err = new Error("Timeout");
