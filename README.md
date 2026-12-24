@@ -1,8 +1,12 @@
 # Dev Daily
 
+[![CI](https://github.com/umut-gldn/dev-daily/actions/workflows/ci.yml/badge.svg)](https://github.com/umut-gldn/dev-daily/actions/workflows/ci.yml)
+
 **Canlı site:** [dev-daily-umut.vercel.app](https://dev-daily-umut.vercel.app)
 
 Backend geliştiricinin sabah özeti. Her sabah Java, veri, mimari, DevOps ve AI dünyasından 5 önemli haberi seçer, Türkçe ve İngilizce özetler.
+
+![Dev Daily ana sayfası: günün 5 haberi](docs/screenshot.jpg)
 
 ## Nasıl çalışır?
 
@@ -47,3 +51,7 @@ GET /api/rss?lang=tr             son 7 günün RSS akışı
 ## Teknolojiler
 
 React 19, Vite 6, Vercel Functions, Upstash Redis, Gemini API, Groq API
+
+## Lisans
+
+[MIT](LICENSE)
