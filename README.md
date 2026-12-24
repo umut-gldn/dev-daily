@@ -14,7 +14,7 @@ Backend geliştiricinin sabah özeti. Her sabah Java, veri, mimari, DevOps ve AI
 2. **Ele ve puanla:** Tekrarlar ve 10 günden eski haberler atılır, her haber 5 başlıktan birine girer
 3. **5'i seç:** Başlık başına en fazla 2 haber, güvenlik güncellemeleri önde, bir kez seçilen tekrar gelmez
 4. **AI yazar:** Gemini özetler, yoğunsa daha küçük Gemini modeli, o da olmazsa Groq devreye girer. Kaynakta olmayan sürüm ve CVE numaraları reddedilir
-5. **Soru:** AI günün konularından bir mülakat sorusu ve cevabı yazar, daha önce sorulan reddedilir. Hepsi `/sorular` sayfasında
+5. **Soru:** Kod yaklaşık 70 konuluk listeden günün haberine uyanı, yoksa sıradakini seçer. AI o konuda bir mülakat sorusu ve cevabı yazar, daha önce sorulan reddedilir. Hepsi `/sorular` sayfasında
 6. **Sakla:** Sonuç Redis'e yazılır, site sadece hazır kaydı okur
 
 Haberleri kod seçer, AI sadece metinleri ve günün sorusunu yazar. AI çalışmazsa site haberleri orijinal başlıklarıyla gösterir.

@@ -4,6 +4,7 @@ import handler from "../api/cron/daily.js";
 import { createAiClient } from "../api/_lib/news/aiClient.js";
 import { getDigest, listDates, listQuestions, saveDigest, saveQuestion } from "../api/_lib/news/digestStore.js";
 import { isSameQuestion } from "../api/_lib/news/question.js";
+import { TOPICS, pickTopic } from "../api/_lib/news/topics.js";
 import { generateDailyDigest } from "../api/_lib/news/generate.js";
 import { acquireLock, clearMemoryStorage } from "../api/_lib/storage.js";
 
@@ -29,7 +30,7 @@ const isOverview = (prompt) => prompt.includes("otherTitlesTr");
 const isQuestion = (prompt) => prompt.includes("<earlier_questions>");
 const isStory = (prompt) => !isOverview(prompt) && !isQuestion(prompt);
 const questionPart = (question) => ({ question, answer: "Bağlantıları paylaştırır, sayı düşük kalır.", extra: "Transaction modunu da söyle." });
-const question = (text = "HikariCP varken PgBouncer’a neden ihtiyaç duyulur?", over = {}) => ({ story: 2, tr: questionPart(text), en: questionPart("Why PgBouncer?"), ...over });
+const question = (text = "HikariCP varken PgBouncer’a neden ihtiyaç duyulur?", over = {}) => ({ tr: questionPart(text), en: questionPart("Why PgBouncer?"), ...over });
 const goodAnswer = (prompt) => completion(isOverview(prompt) ? overview(prompt) : isQuestion(prompt) ? question() : story());
 
 let calls;
@@ -232,12 +233,12 @@ test("a crash releases the lock", async () => {
   assert.equal((await run()).status, "created");
 });
 
-test("the question of the day belongs to one of the five stories and goes to the archive", async () => {
+test("the question fits a story of the day when it can and goes to the archive", async () => {
   fakeInternet();
   await run();
   const digest = await getDigest("2026-12-23");
-  assert.equal(digest.question.storyId, digest.top[1].id);
-  assert.equal(digest.question.category, digest.top[1].category);
+  const pgbouncer = digest.top.find((item) => item.title.includes("PgBouncer"));
+  assert.deepEqual([digest.question.topicId, digest.question.category, digest.question.storyId], ["connection-pool", "data", pgbouncer.id]);
   assert.equal(digest.question.tr.storyTitle, "Başlık");
   assert.deepEqual(await listQuestions(), [{ date: "2026-12-23", ...digest.question }]);
   await run({ force: true });
@@ -260,7 +261,7 @@ test("different questions about the same topic are allowed", () => {
 });
 
 test("questions about a release or without Turkish letters are rejected", async () => {
-  const bad = [question("PgBouncer 1.26.2 ile ne değişti?"), question("Outbox nedir?", { story: 9 }), question("Outbox pattern’i anlat"),
+  const bad = [question("PgBouncer 1.26.2 ile ne değişti?"), question("Outbox nedir?", { en: undefined }), question("PID sayısı nasıl sınırlanır?", { tr: { ...questionPart("PID sayısı nasıl sınırlanır?"), answer: "Bu özellik alpha, önce açman lazım." } }), question("Outbox pattern’i anlat"),
     question("Baglanti havuzu nedir?", { tr: { question: "Baglanti havuzu nedir?", answer: "Hazir baglantilari paylastirir.", extra: "Sayisi onemli." } })];
   for (const answer of bad) {
     clearMemoryStorage();
@@ -274,6 +275,49 @@ test("questions about a release or without Turkish letters are rejected", async 
     mock.restoreAll();
     mock.method(console, "error", () => {});
   }
+});
+
+const newsStory = (title) => ({ id: "s", title, content: null });
+
+test("no topic returns before every other topic was asked, categories take turns", () => {
+  const asked = [];
+  for (let i = 0; i < TOPICS.length; i++) {
+    const { topic } = pickTopic([], asked);
+    asked.unshift({ topicId: topic.id, category: topic.category });
+  }
+  assert.equal(new Set(asked.map((question) => question.topicId)).size, TOPICS.length);
+  assert.equal(new Set(asked.slice(-5).map((question) => question.category)).size, 5, "the first five days cover all categories");
+  assert.equal(pickTopic([], asked).topic.id, asked.at(-1).topicId, "then the oldest one comes back");
+});
+
+test("a story decides the topic only when it is really about it", () => {
+  assert.equal(pickTopic([newsStory("Apache Kafka 5.0 released")], []).topic.id, "kafka-duplicates");
+  assert.equal(pickTopic([newsStory("Apache Kafka 5.0 released")], [{ topicId: "kafka-duplicates", category: "data" }]).topic.id, "kafka-ordering");
+  // The real story behind the bad question of 24 December 2026
+  for (const title of ["Kubernetes v1.38: Per-Pod PID Limits", "Company raises 5 million, storage prices fall"]) {
+    assert.equal(pickTopic([newsStory(title)], []).story, null, title);
+  }
+});
+
+test("the topic list has no mistakes", () => {
+  assert.equal(new Set(TOPICS.map((topic) => topic.id)).size, TOPICS.length);
+  assert.ok(TOPICS.length >= 60);
+  assert.ok(TOPICS.every((topic) => ["java", "data", "architecture", "devops", "ai"].includes(topic.category) && topic.about));
+});
+
+test("a question without a story survives the second run of the day", async () => {
+  await saveQuestion("2026-12-20", { ...question("Havuz neden var?"), topicId: "connection-pool", category: "data" });
+  let storyFails = true;
+  const answer = (p) => (isStory(p) && p.includes("Spring Cloud") && storyFails ? completion("sorry") : goodAnswer(p));
+  fakeInternet({ gemini: answer, groq: answer });
+  assert.equal((await run()).status, "partial");
+  const before = (await getDigest("2026-12-23")).question;
+  assert.equal(before.storyId, null);
+  storyFails = false;
+  calls = [];
+  assert.equal((await run()).status, "created");
+  assert.ok(!calls.some((c) => isQuestion(c.prompt)));
+  assert.deepEqual((await getDigest("2026-12-23")).question, before);
 });
 
 test("a day written before the questions existed gets only its question", async () => {

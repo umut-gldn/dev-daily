@@ -39,7 +39,8 @@ const buildDigest = async (date, now, existing, ai) => {
   const overview = keepsOverview ? existing.overview : await summarizeDay(ai, stories, others);
 
   const earlierQuestions = (await listQuestions()).filter((question) => question.date !== date);
-  const keepsQuestion = existing?.question && top.some((item) => item.id === existing.question.storyId);
+  const { storyId } = existing?.question || {};
+  const keepsQuestion = existing?.question && (!storyId || top.some((item) => item.id === storyId));
   const question = keepsQuestion ? existing.question : await writeQuestion(ai, top, earlierQuestions);
 
   return { date, generatedAt: new Date().toISOString(), failedSources, overview, question, top, others };
